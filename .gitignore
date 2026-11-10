@@ -1,5 +1,9 @@
 .venv/
 venv/
+
+# Allow directory structure
 data/
+!data/**/
+!data/**/.gitkeep
 __pycache__/
 *.pyc
