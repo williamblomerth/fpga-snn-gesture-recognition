@@ -1,4 +1,6 @@
 torch
 torchvision
 snntorch
+numpy
+matplotlib
 Pillow
