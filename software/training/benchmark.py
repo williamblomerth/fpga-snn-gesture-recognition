@@ -52,13 +52,13 @@ def main():
 
     parser.add_argument(
         "--input-dir",
-        default="outputs/training",
+        default="outputs/training/tensorflow_rps",
         help="Directory containing training results.",
     )
 
     parser.add_argument(
         "--output-dir",
-        default="outputs/benchmark",
+        default="outputs/benchmark/tensorflow_rps",
         help="Directory for benchmark results.",
     )
 

@@ -1,0 +1,5 @@
+[deterministic_late] Epoch 1/5 train loss=1.0798 acc=44.7% val loss=1.0592 acc=44.2% densities(in/hid/out)=0.833/0.299/0.047 time=1.4s
+[deterministic_late] Epoch 2/5 train loss=1.0101 acc=67.7% val loss=0.9549 acc=78.0% densities(in/hid/out)=0.833/0.357/0.194 time=1.3s
+[deterministic_late] Epoch 3/5 train loss=0.9245 acc=77.5% val loss=0.8682 acc=89.5% densities(in/hid/out)=0.833/0.354/0.326 time=1.3s
+[deterministic_late] Epoch 4/5 train loss=0.8636 acc=86.7% val loss=0.8250 acc=92.9% densities(in/hid/out)=0.833/0.359/0.286 time=1.5s
+[deterministic_late] Epoch 5/5 train loss=0.8374 acc=87.7% val loss=0.8045 acc=92.3% densities(in/hid/out)=0.833/0.375/0.299 time=1.4s

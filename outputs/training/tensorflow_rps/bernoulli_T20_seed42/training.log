@@ -1,0 +1,5 @@
+[bernoulli] Epoch 1/5 train loss=1.0993 acc=33.3% val loss=1.0921 acc=33.3% densities(in/hid/out)=0.829/0.363/0.003 time=2.2s
+[bernoulli] Epoch 2/5 train loss=1.0989 acc=33.3% val loss=1.0986 acc=33.3% densities(in/hid/out)=0.829/0.400/0.003 time=1.6s
+[bernoulli] Epoch 3/5 train loss=1.0986 acc=33.3% val loss=1.0986 acc=33.3% densities(in/hid/out)=0.829/0.403/0.000 time=2.8s
+[bernoulli] Epoch 4/5 train loss=1.0986 acc=33.3% val loss=1.0986 acc=33.3% densities(in/hid/out)=0.829/0.404/0.000 time=2.9s
+[bernoulli] Epoch 5/5 train loss=1.0986 acc=33.3% val loss=1.0986 acc=33.3% densities(in/hid/out)=0.829/0.403/0.000 time=2.0s

@@ -30,7 +30,10 @@ Processed 32×32 grayscale images are saved in data/processed/<label>/.
 
 2. Encode Spikes
 
-python software/training/encoder/rate_encoder.py --method all --all-images
+python software/training/encoder/rate_encoder.py \
+    --all-methods \
+    --all-images \
+    --num-steps 20
 
 python software/training/encoder/rate_encoder.py --all-methods --all-images
 

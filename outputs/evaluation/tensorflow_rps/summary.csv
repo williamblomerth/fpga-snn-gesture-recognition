@@ -1,0 +1,7 @@
+encoding,checkpoint,epoch,split,images,repeats,accuracy,silent_fraction,tie_fraction,mean_output_spikes
+bernoulli,outputs/training/tensorflow_rps/bernoulli_T20_seed42_run2/checkpoints/best.pt,24,validation,504,1,0.621031746031746,0.5912698412698413,0.5912698412698413,1.5138888888888888
+deterministic_even,outputs/training/tensorflow_rps/deterministic_even_T20_seed42_run2/checkpoints/best.pt,27,validation,504,1,0.8174603174603174,0.0,0.18452380952380953,30.146825396825395
+deterministic_early,outputs/training/tensorflow_rps/deterministic_early_T20_seed42_run2/checkpoints/best.pt,1,validation,504,1,0.3333333333333333,0.0,0.0,2.378968253968254
+deterministic_late,outputs/training/tensorflow_rps/deterministic_late_T20_seed42_run2/checkpoints/best.pt,28,validation,504,1,0.9543650793650794,0.0,0.007936507936507936,23.107142857142858
+deterministic_random,outputs/training/tensorflow_rps/deterministic_random_T20_seed42_run3/checkpoints/best.pt,19,validation,504,1,0.6964285714285714,0.0,0.027777777777777776,32.21230158730159
+deterministic_phase,outputs/training/tensorflow_rps/deterministic_phase_T20_seed42_run2/checkpoints/best.pt,27,validation,504,1,0.9722222222222222,0.0,0.003968253968253968,20.021825396825395

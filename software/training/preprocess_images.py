@@ -526,13 +526,13 @@ def main():
         input_dir = (
             args.input_dir
             if args.input_dir is not None
-            else Path("data/raw")
+            else Path("data/raw/tensorflow_rps/rps")
         )
 
         output_dir = (
             args.output_dir
             if args.output_dir is not None
-            else Path("data/processed")
+            else Path("data/processed/tensorflow_rps")
         )
 
         classes, images = preprocess_static_images(

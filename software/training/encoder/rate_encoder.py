@@ -364,13 +364,13 @@ def main():
     project_root = Path(__file__).resolve().parents[3]
 
     input_dir = (
-        project_root / "data" / "processed"
+        project_root / "data" / "processed" / "tensorflow_rps"
     )
 
     save_dir = (
         args.save_dir
         if args.save_dir is not None
-        else project_root / "data" / "spikes"
+        else project_root / "data" / "spikes" / "tensorflow_rps"
     )
 
     # --------------------------------------------------------

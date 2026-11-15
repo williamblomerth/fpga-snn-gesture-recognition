@@ -1,0 +1,4 @@
+actual/predicted,paper,rock,scissors
+paper,163,2,3
+rock,20,123,25
+scissors,0,42,126
