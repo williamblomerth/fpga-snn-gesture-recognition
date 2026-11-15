@@ -129,3 +129,11 @@ Note: Visualization scripts read saved .pt tensors; they do not regenerate spike
                          │
                          ▼
                Paper / Rock / Scissors
+
+To run training
+
+python -m software.training.train_snn_rate \
+    --encoding all \
+    --epochs 100 \
+    --batch-size 8 \
+    --num-steps 20

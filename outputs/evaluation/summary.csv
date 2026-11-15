@@ -1,0 +1,7 @@
+encoding,checkpoint,epoch,split,images,repeats,accuracy,silent_fraction,tie_fraction,mean_output_spikes
+bernoulli,outputs/training/bernoulli_T20_seed42_run4/checkpoints/best.pt,45,validation,3,100,0.9366666666666666,0.0,0.18,8.136666666666667
+deterministic_even,outputs/training/deterministic_even_T20_seed42/checkpoints/best.pt,13,validation,3,100,0.6666666666666666,0.6666666666666666,0.6666666666666666,0.6666666666666666
+deterministic_early,outputs/training/deterministic_early_T20_seed42/checkpoints/best.pt,3,validation,3,100,0.6666666666666666,0.3333333333333333,0.3333333333333333,1.0
+deterministic_late,outputs/training/deterministic_late_T20_seed42/checkpoints/best.pt,23,validation,3,100,1.0,0.3333333333333333,0.3333333333333333,3.0
+deterministic_random,outputs/training/deterministic_random_T20_seed42/checkpoints/best.pt,63,validation,3,100,1.0,0.0,0.0,13.926666666666666
+deterministic_phase,outputs/training/deterministic_phase_T20_seed42/checkpoints/best.pt,92,validation,3,100,1.0,0.0,0.3333333333333333,7.333333333333333
