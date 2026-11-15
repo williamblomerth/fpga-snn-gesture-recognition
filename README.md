@@ -137,3 +137,21 @@ python -m software.training.train_snn_rate \
     --epochs 100 \
     --batch-size 8 \
     --num-steps 20
+
+
+Running Inference Program
+
+Install webcam support
+pip install opencv-python
+
+python -m software.inference.infer \
+    --image test.jpg \
+    --checkpoint outputs/training/deterministic_random_T20_seed42/checkpoints/best.pt
+
+python -m software.inference.infer \
+    --folder data/test \
+    --checkpoint outputs/training/deterministic_random_T20_seed42/checkpoints/best.pt
+
+python -m software.inference.infer \
+    --webcam \
+    --checkpoint outputs/training/deterministic_random_T20_seed42/checkpoints/best.pt
