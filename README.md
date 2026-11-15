@@ -32,6 +32,8 @@ Processed 32×32 grayscale images are saved in data/processed/<label>/.
 
 python software/training/encoder/rate_encoder.py --method all --all-images
 
+python software/training/encoder/rate_encoder.py --all-methods --all-images
+
 Saves labeled .pt spike tensors to data/spikes/<method>/<label>/.
 
 Replace all with bernoulli, even, early, late, random, or phase to run one method.
@@ -49,3 +51,81 @@ python software/training/visualization/visualize_tensor.py --all-images --method
 Saves 2D maps, 3D plots, and an animated GIF for each image and method in data/tensor_visualizations/<method>/<label>/<image>/.
 
 Note: Visualization scripts read saved .pt tensors; they do not regenerate spikes.
+
+
+*** Training ***
+
+                  DATA PREPARATION
+                         │
+                         ▼
+              Raw Gesture Images
+              Rock / Paper / Scissors
+                         │
+                         ▼
+               Image Preprocessing
+               Grayscale → 32 × 32
+                         │
+                         ▼
+                  Rate Encoding
+             Bernoulli / Deterministic
+                         │
+                         ▼
+              Spike Tensor [T, 32, 32]
+                         │
+                         ▼
+                  Dataset Loader
+                  Labels: 0, 1, 2
+                         │
+                         ▼
+                     TRAINING
+                         │
+                         ▼
+              Input: 1024 Spike Channels
+                         │
+                         │ W1 [64 × 1024]
+                         ▼
+                  64 LIF Neurons
+               Membrane Integration
+               Threshold + Reset
+                         │
+                         │ W2 [3 × 64]
+                         ▼
+                Linear Output Layer
+                  3 Class Scores
+                         │
+                         ▼
+              Average Scores Across T
+                         │
+                         ▼
+                 Cross-Entropy Loss
+                         │
+                         ▼
+              Backpropagation Through
+                    Time (BPTT)
+                         │
+                         ▼
+                 Surrogate Gradient
+                         │
+                         ▼
+                  Adam Optimizer
+                         │
+                         ▼
+                Update W1, W2, Biases
+                         │
+                         ▼
+                Repeat for N Epochs
+                         │
+                         ▼
+                 Save Trained Weights
+                         │
+                         ▼
+                     INFERENCE
+                         │
+                         ▼
+                  Output Scores
+                         │
+                         ▼
+                       Argmax
+                         │
+                         ▼
+               Paper / Rock / Scissors

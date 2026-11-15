@@ -1,0 +1,38 @@
+{
+  "data_root": "data/processed",
+  "validation_root": null,
+  "test_root": null,
+  "validation_fraction": 0.2,
+  "test_fraction": 0.0,
+  "encoding": "all",
+  "epochs": 100,
+  "batch_size": 8,
+  "num_steps": 20,
+  "num_workers": 0,
+  "lr": 0.001,
+  "seed": 42,
+  "output_dir": "outputs/training",
+  "active_encoding": "deterministic_even",
+  "classes": [
+    "paper",
+    "rock",
+    "scissors"
+  ],
+  "split_indices": {
+    "train": [
+      8,
+      2,
+      1,
+      5,
+      4,
+      6,
+      7
+    ],
+    "validation": [
+      0,
+      9,
+      3
+    ],
+    "test": []
+  }
+}

@@ -1,227 +1,594 @@
-"""Rate-encoding training for the gesture SNN."""
+"""Train independent gesture SNN experiments with on-the-fly rate encoding."""
+
 import argparse
+import csv
+import json
+import random
 import time
-from collections.abc import Callable
 from pathlib import Path
 
 import torch
-from torch.utils.data import DataLoader
-from torchvision import datasets, transforms
-from snntorch import spikegen
 import snntorch.functional as SF
+
+from software.training.dataset import make_loader, prepare_datasets
+from software.training.encoder.rate_encoder import rate_encode
 from software.training.models.gesture_snn import GestureSNN
 
-LOG_PATH = "software/log/gesture_snn_rate_training_log.txt"
-with open(LOG_PATH, "w", encoding="utf-8") as file:
-    file.write("Gesture SNN Rate Training Output Log\n")
+
+ENCODINGS = (
+    "bernoulli",
+    "deterministic_even",
+    "deterministic_early",
+    "deterministic_late",
+    "deterministic_random",
+    "deterministic_phase",
+)
+
+MILESTONES = (50, 60, 70, 80, 90, 100)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
+
+    parser.add_argument("--data-root", default="data/processed")
+    parser.add_argument("--validation-root", default=None)
+    parser.add_argument("--test-root", default=None)
+
+    parser.add_argument("--validation-fraction", type=float, default=0.2)
+    parser.add_argument("--test-fraction", type=float, default=0.0)
+
     parser.add_argument(
-        "--data-root",
-        default="/project/ece601/EEG_ALS/jester/jester_preprocessed/train/",
-        help="ImageFolder root containing the training images.",
+        "--encoding",
+        choices=(*ENCODINGS, "all"),
+        default="bernoulli",
     )
-    parser.add_argument(
-        "--validation-root",
-        default="/project/ece601/EEG_ALS/jester/jester_preprocessed/validation/",
-        help=(
-            "ImageFolder root for validation; defaults to a sibling "
-            "'validation' directory next to --data-root."
-        ),
-    )
-    parser.add_argument("--epochs", type=int, default=10)
-    parser.add_argument(
-        "--batch-size",
-        type=int,
-        default=32,
-    )
-    parser.add_argument(
-        "--num-steps",
-        type=int,
-        default=32,
-    )
-    parser.add_argument(
-        "--num-workers",
-        type=int,
-        default=4,
-        help=(
-            "DataLoader worker processes; use 0 if workers hurt "
-            "shared-filesystem performance."
-        ),
-    )
-    parser.add_argument(
-        "--output",
-        default="software/models/gesture_snn_rate.pth",
-        help="Path for the trained model weights.",
-    )
+
+    parser.add_argument("--epochs", type=int, default=100)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--num-steps", type=int, default=20)
+    parser.add_argument("--num-workers", type=int, default=0)
+
+    parser.add_argument("--lr", type=float, default=0.001)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--output-dir", default="outputs/training")
+
     args = parser.parse_args()
+
     if args.epochs < 1 or args.batch_size < 1 or args.num_steps < 1:
-        parser.error("--epochs, --batch-size, and --num-steps must be > 0")
-    if args.num_workers < 0:
-        parser.error("--num-workers must be non-negative")
+        parser.error("--epochs, --batch-size, and --num-steps must be positive")
+
+    if args.num_workers < 0 or args.lr <= 0:
+        parser.error("--num-workers must be nonnegative and --lr positive")
+
     return args
 
 
-def evaluate(
-    model: GestureSNN,
-    data_loader: DataLoader,
-    criterion: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],
-    device: torch.device,
-    num_steps: int,
-) -> tuple[float, float]:
-    model.eval()
-    total_loss = torch.zeros((), device=device)
-    total_correct = torch.zeros((), device=device)
-    total_images = 0
+def set_seed(seed):
+    random.seed(seed)
+    torch.manual_seed(seed)
 
-    with torch.no_grad():
-        for images, labels in data_loader:
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def encode(images, method, steps):
+    """Generate spike trains dynamically for the selected encoding method."""
+
+    if method == "bernoulli":
+        return rate_encode(
+            images,
+            num_steps=steps,
+            mode="bernoulli",
+        )
+
+    return rate_encode(
+        images,
+        num_steps=steps,
+        mode="deterministic",
+        distribution=method.removeprefix("deterministic_"),
+    )
+
+
+def run_epoch(
+    model,
+    loader,
+    criterion,
+    device,
+    method,
+    steps,
+    optimizer=None,
+):
+    """Run one training or validation epoch and collect diagnostics."""
+
+    training = optimizer is not None
+    model.train(training)
+
+    totals = {
+        "loss": 0.0,
+        "correct": 0,
+        "samples": 0,
+        "input_spikes": 0.0,
+        "hidden_spikes": 0.0,
+        "output_spikes": 0.0,
+        "input_elements": 0,
+        "hidden_elements": 0,
+        "output_elements": 0,
+        "margin_sum": 0.0,
+        "grad_norm_sum": 0.0,
+        "weight_change_sum": 0.0,
+        "updates": 0,
+    }
+
+    with torch.set_grad_enabled(training):
+
+        for images, labels in loader:
+
             images = images.flatten(start_dim=1).to(device)
             labels = labels.to(device)
-            spike_data = spikegen.rate(images, num_steps=num_steps)
-            spk_rec = model(spike_data, num_steps=num_steps)
-            loss = criterion(spk_rec, labels).squeeze()
 
-            batch_size = labels.size(0)
-            predictions = spk_rec.sum(dim=0).argmax(dim=1)
-            total_loss += loss * batch_size
-            total_correct += (predictions == labels).sum()
-            total_images += batch_size
+            # Generate spikes on the fly.
+            spikes = encode(images, method, steps)
 
-    return (
-        (total_loss / total_images).item(),
-        (total_correct / total_images).item(),
-    )
+            # Forward propagation through the SNN.
+            outputs, hidden = model(
+                spikes,
+                return_hidden_spikes=True,
+            )
 
+            # Calculate classification loss.
+            loss = criterion(outputs, labels).mean()
 
-def main() -> None:
-    args = parse_args()
-    transform = transforms.Compose(
-        [
-            transforms.Grayscale(num_output_channels=1),
-            transforms.ToTensor(),
-            transforms.Normalize((0,), (1,)),
-        ]
-    )
-    train_dataset = datasets.ImageFolder(
-        root=args.data_root,
-        transform=transform,
-    )
-    validation_root = (
-        Path(args.validation_root)
-        if args.validation_root
-        else Path(args.data_root).parent / "validation"
-    )
-    validation_dataset = datasets.ImageFolder(
-        root=validation_root,
-        transform=transform,
-    )
-    if not validation_dataset:
-        raise ValueError(f"No validation images found in {validation_root}")
-    if train_dataset.class_to_idx != validation_dataset.class_to_idx:
-        raise ValueError(
-            "Training and validation class mappings differ. Ensure both "
-            "ImageFolder directories contain the same class subdirectories."
+            if training:
+
+                optimizer.zero_grad(set_to_none=True)
+
+                # Backpropagation through time.
+                loss.backward()
+
+                # Measure gradient norm without clipping gradients.
+                grad_norm = torch.nn.utils.clip_grad_norm_(
+                    model.parameters(),
+                    max_norm=float("inf"),
+                )
+
+                totals["grad_norm_sum"] += float(grad_norm)
+
+                # Record parameters before the optimizer update.
+                before = [
+                    p.detach().clone()
+                    for p in model.parameters()
+                ]
+
+                # Update weights using Adam.
+                optimizer.step()
+
+                # Measure average absolute parameter changes.
+                weight_change = sum(
+                    (p.detach() - old).abs().mean().item()
+                    for p, old in zip(model.parameters(), before)
+                ) / len(before)
+
+                totals["weight_change_sum"] += weight_change
+                totals["updates"] += 1
+
+            # Classification using output spike counts.
+            counts = outputs.detach().sum(dim=0)
+
+            predictions = counts.argmax(dim=1)
+
+            correct_counts = counts.gather(
+                1,
+                labels[:, None],
+            ).squeeze(1)
+
+            competing = counts.clone()
+
+            competing.scatter_(
+                1,
+                labels[:, None],
+                float("-inf"),
+            )
+
+            if counts.shape[1] > 1:
+
+                margins = (
+                    correct_counts
+                    - competing.max(dim=1).values
+                )
+
+                totals["margin_sum"] += margins.sum().item()
+
+            batch = labels.numel()
+
+            totals["loss"] += loss.detach().item() * batch
+
+            totals["correct"] += (
+                predictions == labels
+            ).sum().item()
+
+            totals["samples"] += batch
+
+            # Record spike activity across the network.
+            for name, tensor in (
+                ("input", spikes),
+                ("hidden", hidden),
+                ("output", outputs),
+            ):
+
+                totals[f"{name}_spikes"] += (
+                    tensor.detach().sum().item()
+                )
+
+                totals[f"{name}_elements"] += tensor.numel()
+
+    n = totals["samples"]
+
+    metrics = {
+        "loss": totals["loss"] / n,
+        "accuracy": totals["correct"] / n,
+        "spike_margin": totals["margin_sum"] / n,
+    }
+
+    # Calculate spike density and average spikes per image.
+    for name in ("input", "hidden", "output"):
+
+        metrics[f"{name}_density"] = (
+            totals[f"{name}_spikes"]
+            / totals[f"{name}_elements"]
         )
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    pin_memory = device.type == "cuda"
-    loader_options = {
-        "batch_size": args.batch_size,
-        "shuffle": True,
-        "num_workers": args.num_workers,
-        "pin_memory": pin_memory,
-    }
-    if args.num_workers > 0:
-        loader_options["persistent_workers"] = True
-        loader_options["prefetch_factor"] = 2
-    train_loader = DataLoader(
-        train_dataset,
-        **loader_options,
-    )
-    validation_loader = DataLoader(
-        validation_dataset,
-        **{**loader_options, "shuffle": False},
+        metrics[f"{name}_spikes_per_image"] = (
+            totals[f"{name}_spikes"] / n
+        )
+
+    if training:
+
+        metrics["gradient_norm"] = (
+            totals["grad_norm_sum"] / totals["updates"]
+        )
+
+        metrics["mean_abs_weight_change"] = (
+            totals["weight_change_sum"] / totals["updates"]
+        )
+
+    return metrics
+
+
+def save_checkpoint(
+    path,
+    model,
+    optimizer,
+    epoch,
+    method,
+    args,
+    data,
+    metrics,
+):
+    """Save the model, optimizer, configuration, and training state."""
+
+    torch.save(
+        {
+            "epoch": epoch,
+            "encoding": method,
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict(),
+            "classes": data.classes,
+            "class_to_idx": data.class_to_idx,
+            "split_indices": data.split_indices,
+            "config": vars(args),
+            "metrics": metrics,
+        },
+        path,
     )
 
-    model = GestureSNN(num_classes=len(train_dataset.classes)).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+
+def train_one(method, args, data, device):
+    """Train one encoding method as an independent experiment."""
+
+    # Reset the seed for identical initial model weights.
+    set_seed(args.seed)
+
+    train_loader = make_loader(
+        data.train,
+        batch_size=args.batch_size,
+        shuffle=True,
+        num_workers=args.num_workers,
+        seed=args.seed,
+        pin_memory=device.type == "cuda",
+    )
+
+    val_loader = make_loader(
+        data.validation,
+        batch_size=args.batch_size,
+        shuffle=False,
+        num_workers=args.num_workers,
+        seed=args.seed,
+        pin_memory=device.type == "cuda",
+    )
+
+    # Hidden-layer size is configured in gesture_snn.py.
+    model = GestureSNN(
+        num_classes=len(data.classes)
+    ).to(device)
+
+    # Initialize the automatically inferred input dimension.
+    example, _ = data.train[0]
+
+    with torch.no_grad():
+        model(
+            torch.zeros(
+                1,
+                1,
+                example.numel(),
+                device=device,
+            )
+        )
+
+    optimizer = torch.optim.Adam(
+        model.parameters(),
+        lr=args.lr,
+    )
+
     criterion = SF.ce_rate_loss()
 
-    print(
-        f"Device: {device}; images: {len(train_dataset)}; "
-        f"validation images: {len(validation_dataset)}; "
-        f"classes: {len(train_dataset.classes)}; workers: {args.num_workers}"
+    # Create a unique directory for this experiment.
+    root = Path(args.output_dir)
+
+    run_dir = root / (
+        f"{method}_T{args.num_steps}_seed{args.seed}"
     )
-    with open(LOG_PATH, "a", encoding="utf-8") as file:
-        file.write(f"Device: {device}; images: {len(train_dataset)}; ")
-        file.write(f"validation images: {len(validation_dataset)}; ")
-        file.write(f"classes: {len(train_dataset.classes)}; workers: {args.num_workers}\n")
-    for epoch in range(args.epochs):
-        epoch_started = time.perf_counter()
-        model.train()
-        total_loss = torch.zeros((), device=device)
-        total_images = 0
-        for images, labels in train_loader:
-            images = images.flatten(start_dim=1).to(
-                device, non_blocking=pin_memory
+
+    if run_dir.exists():
+
+        index = 2
+
+        while (
+            root
+            / f"{method}_T{args.num_steps}_seed{args.seed}_run{index}"
+        ).exists():
+            index += 1
+
+        run_dir = root / (
+            f"{method}_T{args.num_steps}_seed{args.seed}_run{index}"
+        )
+
+    checkpoint_dir = run_dir / "checkpoints"
+    checkpoint_dir.mkdir(parents=True)
+
+    # Save experiment configuration.
+    config = {
+        **vars(args),
+        "active_encoding": method,
+        "classes": data.classes,
+        "split_indices": data.split_indices,
+    }
+
+    (run_dir / "config.json").write_text(
+        json.dumps(config, indent=2),
+        encoding="utf-8",
+    )
+
+    best_accuracy = -1.0
+    reached = set()
+
+    history_path = run_dir / "history.csv"
+    log_path = run_dir / "training.log"
+
+    with (
+        history_path.open(
+            "w",
+            newline="",
+            encoding="utf-8",
+        ) as csv_file,
+        log_path.open(
+            "w",
+            encoding="utf-8",
+        ) as log_file,
+    ):
+
+        writer = None
+
+        for epoch in range(1, args.epochs + 1):
+
+            start = time.perf_counter()
+
+            # Training.
+            train = run_epoch(
+                model,
+                train_loader,
+                criterion,
+                device,
+                method,
+                args.num_steps,
+                optimizer=optimizer,
             )
-            labels = labels.to(device, non_blocking=pin_memory)
-            spike_data = spikegen.rate(images, num_steps=args.num_steps)
-            spk_rec = model(spike_data, num_steps=args.num_steps)
-            loss = criterion(spk_rec, labels).squeeze()
-            optimizer.zero_grad(set_to_none=True)
-            loss.backward()
-            optimizer.step()
 
-            batch_size = labels.size(0)
-            total_loss += loss.detach() * batch_size
-            total_images += batch_size
+            # Validation.
+            validation = run_epoch(
+                model,
+                val_loader,
+                criterion,
+                device,
+                method,
+                args.num_steps,
+            )
 
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-        elapsed = time.perf_counter() - epoch_started
-        mean_loss = (total_loss / total_images).item()
-        print(
-            f"Epoch {epoch + 1}/{args.epochs} "
-            f"Loss: {mean_loss:.4f} "
-            f"Time: {elapsed / 60:.1f} min "
-            f"Images/sec: {total_images / elapsed:.1f}"
-        )
-        with open(LOG_PATH, "a", encoding="utf-8") as file:
-            file.write(f"Epoch {epoch + 1}/{args.epochs} ")
-            file.write(f"Loss: {mean_loss:.4f} ")
-            file.write(f"Time: {elapsed / 60:.1f} min ")
-            file.write(f"Images/sec: {total_images / elapsed:.1f}\n")
-        validation_started = time.perf_counter()
-        validation_loss, validation_accuracy = evaluate(
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+
+            elapsed = time.perf_counter() - start
+
+            # Collect epoch metrics.
+            row = {
+                "epoch": epoch,
+                "encoding": method,
+                "seconds": elapsed,
+                "images_per_second": len(data.train) / elapsed,
+            }
+
+            row.update({
+                f"train_{key}": value
+                for key, value in train.items()
+            })
+
+            row.update({
+                f"val_{key}": value
+                for key, value in validation.items()
+            })
+
+            # Save metrics to CSV.
+            if writer is None:
+
+                writer = csv.DictWriter(
+                    csv_file,
+                    fieldnames=list(row),
+                )
+
+                writer.writeheader()
+
+            writer.writerow(row)
+            csv_file.flush()
+
+            # Print and save training progress.
+            message = (
+                f"[{method}] "
+                f"Epoch {epoch}/{args.epochs} "
+                f"train loss={train['loss']:.4f} "
+                f"acc={train['accuracy']:.1%} "
+                f"val loss={validation['loss']:.4f} "
+                f"acc={validation['accuracy']:.1%} "
+                f"densities(in/hid/out)="
+                f"{train['input_density']:.3f}/"
+                f"{train['hidden_density']:.3f}/"
+                f"{train['output_density']:.3f} "
+                f"time={elapsed:.1f}s"
+            )
+
+            print(message, flush=True)
+
+            log_file.write(message + "\n")
+            log_file.flush()
+
+            # Latest checkpoint.
+            save_checkpoint(
+                checkpoint_dir / "latest.pt",
+                model,
+                optimizer,
+                epoch,
+                method,
+                args,
+                data,
+                row,
+            )
+
+            # Best validation checkpoint.
+            if validation["accuracy"] > best_accuracy:
+
+                best_accuracy = validation["accuracy"]
+
+                save_checkpoint(
+                    checkpoint_dir / "best.pt",
+                    model,
+                    optimizer,
+                    epoch,
+                    method,
+                    args,
+                    data,
+                    row,
+                )
+
+            # Accuracy milestone checkpoints.
+            for milestone in MILESTONES:
+
+                if (
+                    milestone not in reached
+                    and validation["accuracy"] >= milestone / 100
+                ):
+
+                    reached.add(milestone)
+
+                    save_checkpoint(
+                        checkpoint_dir / f"accuracy_{milestone}.pt",
+                        model,
+                        optimizer,
+                        epoch,
+                        method,
+                        args,
+                        data,
+                        row,
+                    )
+
+        # Final checkpoint.
+        save_checkpoint(
+            checkpoint_dir / "final.pt",
             model,
-            validation_loader,
-            criterion,
-            device,
-            args.num_steps,
+            optimizer,
+            args.epochs,
+            method,
+            args,
+            data,
+            row,
         )
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-        validation_elapsed = time.perf_counter() - validation_started
-        print(
-            f"Validation Loss: {validation_loss:.4f} "
-            f"Accuracy: {validation_accuracy:.2%} "
-            f"Time: {validation_elapsed / 60:.1f} min"
-        )
-        with open(LOG_PATH, "a", encoding="utf-8") as file:
-            file.write(f"Validation Loss: {validation_loss:.4f} ")
-            file.write(f"Accuracy: {validation_accuracy:.2%} ")
-            file.write(f"Time: {validation_elapsed / 60:.1f} min\n")
 
-    output_path = Path(args.output)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(model.state_dict(), output_path)
-    print(f"Saved model weights to {output_path}")
-    with open(LOG_PATH, "a", encoding="utf-8") as file:
-        file.write(f"Saved model weights to {output_path}")
+    print(f"Saved {method} results to {run_dir}")
+
+
+def main():
+
+    args = parse_args()
+
+    set_seed(args.seed)
+
+    # Load images and create reproducible dataset splits.
+    data = prepare_datasets(
+        data_root=args.data_root,
+        validation_root=args.validation_root,
+        test_root=args.test_root,
+        validation_fraction=(
+            0 if args.validation_root
+            else args.validation_fraction
+        ),
+        test_fraction=(
+            0 if args.test_root
+            else args.test_fraction
+        ),
+        seed=args.seed,
+    )
+
+    device = torch.device("cpu")
+
+    # Select available hardware.
+    # if torch.cuda.is_available():
+    #     device = torch.device("cuda")
+
+    # elif torch.backends.mps.is_available():
+    #     device = torch.device("mps")
+
+    # else:
+    #     device = torch.device("cpu")
+
+    print(
+        f"Device={device}; "
+        f"classes={data.classes}; "
+        f"train={len(data.train)}; "
+        f"validation={len(data.validation)}"
+    )
+
+    # Each encoding method is trained independently.
+    methods = (
+        ENCODINGS
+        if args.encoding == "all"
+        else (args.encoding,)
+    )
+
+    for method in methods:
+
+        train_one(
+            method,
+            args,
+            data,
+            device,
+        )
 
 
 if __name__ == "__main__":

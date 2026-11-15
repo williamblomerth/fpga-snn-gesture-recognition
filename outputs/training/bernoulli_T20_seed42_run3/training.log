@@ -1,0 +1,2 @@
+[bernoulli] Epoch 1/2 train loss=1.0986 acc=28.6% val loss=1.2121 acc=33.3% densities(in/hid/out)=0.876/0.135/0.000 time=0.1s
+[bernoulli] Epoch 2/2 train loss=1.1152 acc=42.9% val loss=1.1492 acc=33.3% densities(in/hid/out)=0.876/0.244/0.312 time=0.0s
