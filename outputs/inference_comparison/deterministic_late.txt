@@ -1,0 +1,28 @@
+Loaded outputs/training/deterministic_late_T20_seed42/checkpoints/best.pt
+Encoder: deterministic_late
+Classes: ['paper', 'rock', 'scissors']
+data/raw/jester_example_images/111679_00021_swipingright.jpg: rock | spikes={'paper': 0.0, 'rock': 3.0, 'scissors': 0.0} | preprocess=0.6ms inference=4.8ms
+data/raw/jester_example_images/11748_00017_stopsign.jpg: rock | spikes={'paper': 0.0, 'rock': 4.0, 'scissors': 0.0} | preprocess=0.4ms inference=4.2ms
+data/raw/jester_example_images/127712_00023_thumbup.jpg: rock | spikes={'paper': 0.0, 'rock': 4.0, 'scissors': 0.0} | preprocess=0.3ms inference=4.0ms
+data/raw/jester_example_images/1338_00013_swipingright.jpg: NO DECISION (silent) | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 0.0} | preprocess=0.3ms inference=3.9ms
+data/raw/jester_example_images/136771_00016_thumbup.jpg: rock | spikes={'paper': 0.0, 'rock': 11.0, 'scissors': 0.0} | preprocess=0.2ms inference=3.8ms
+data/raw/jester_example_images/136859_00027_thumbup.jpg: rock | spikes={'paper': 0.0, 'rock': 2.0, 'scissors': 0.0} | preprocess=0.3ms inference=3.8ms
+data/raw/jester_example_images/14506_00019_stopsign.jpg: NO DECISION (silent) | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 0.0} | preprocess=0.2ms inference=3.8ms
+data/raw/jester_example_images/2720_00016_thumbup.jpg: rock | spikes={'paper': 0.0, 'rock': 2.0, 'scissors': 0.0} | preprocess=0.2ms inference=4.1ms
+data/raw/jester_example_images/37219_00017_stopsign.jpg: rock | spikes={'paper': 0.0, 'rock': 1.0, 'scissors': 0.0} | preprocess=0.3ms inference=4.0ms
+data/raw/jester_example_images/52906_00022_swipingright.jpg: NO DECISION (silent) | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 0.0} | preprocess=0.2ms inference=3.9ms
+data/raw/jester_example_images/60572_00018_stopsign.jpg: NO DECISION (silent) | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 0.0} | preprocess=0.3ms inference=3.9ms
+data/raw/jester_example_images/68574_00013_swipingright.jpg: rock | spikes={'paper': 0.0, 'rock': 2.0, 'scissors': 0.0} | preprocess=0.2ms inference=3.9ms
+data/raw/jester_example_images/78394_00016_swipingright.jpg: rock | spikes={'paper': 0.0, 'rock': 1.0, 'scissors': 0.0} | preprocess=0.3ms inference=3.9ms
+data/raw/jester_example_images/84384_00015_stopsign.jpg: AMBIGUOUS (tie) | spikes={'paper': 0.0, 'rock': 1.0, 'scissors': 1.0} | preprocess=0.2ms inference=3.8ms
+data/raw/jester_example_images/93110_00018_thumbup.jpg: rock | spikes={'paper': 0.0, 'rock': 3.0, 'scissors': 0.0} | preprocess=0.3ms inference=3.9ms
+data/raw/paper/paper_01.png: NO DECISION (silent) | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 0.0} | preprocess=1.9ms inference=4.1ms
+data/raw/paper/paper_02.png: NO DECISION (silent) | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 0.0} | preprocess=1.7ms inference=3.9ms
+data/raw/paper/paper_03.png: NO DECISION (silent) | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 0.0} | preprocess=1.7ms inference=3.9ms
+data/raw/rock/rock_01.png: rock | spikes={'paper': 0.0, 'rock': 8.0, 'scissors': 0.0} | preprocess=1.8ms inference=3.9ms
+data/raw/rock/rock_02.png: rock | spikes={'paper': 0.0, 'rock': 8.0, 'scissors': 0.0} | preprocess=1.8ms inference=3.9ms
+data/raw/rock/rock_03.png: rock | spikes={'paper': 0.0, 'rock': 8.0, 'scissors': 0.0} | preprocess=2.0ms inference=4.0ms
+data/raw/rock/rock_04.png: rock | spikes={'paper': 0.0, 'rock': 8.0, 'scissors': 0.0} | preprocess=1.9ms inference=3.9ms
+data/raw/scissors/scissors_01.png: scissors | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 1.0} | preprocess=1.8ms inference=4.0ms
+data/raw/scissors/scissors_02.png: scissors | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 1.0} | preprocess=2.0ms inference=4.1ms
+data/raw/scissors/scissors_03.png: scissors | spikes={'paper': 0.0, 'rock': 0.0, 'scissors': 1.0} | preprocess=2.0ms inference=4.0ms
