@@ -158,3 +158,37 @@ python -m software.inference.infer \
 python -m software.inference.infer \
     --webcam \
     --checkpoint outputs/training/deterministic_random_T20_seed42/checkpoints/best.pt
+
+
+
+python -m software.training.evaluate --help
+
+python -m software.training.benchmark
+
+python -m software.training.benchmark \
+    --input-dir outputs/training/tensorflow_rps \
+    --output-dir outputs/benchmark/tensorflow_rps \
+    --steps 20 \
+    --seed 42
+
+
+python -m software.training.evaluate \
+    --encoding all \
+    --split validation \
+    --input-dir outputs/training/tensorflow_rps \
+    --output-dir outputs/evaluation/tensorflow_rps/validation \
+    --steps 20 \
+    --seed 42 \
+    --batch-size 8 \
+    --repeats 1
+
+
+python -m software.training.evaluate \
+    --encoding all \
+    --split train \
+    --input-dir outputs/training/tensorflow_rps \
+    --output-dir outputs/evaluation/tensorflow_rps/train \
+    --steps 20 \
+    --seed 42 \
+    --batch-size 8 \
+    --repeats 1
