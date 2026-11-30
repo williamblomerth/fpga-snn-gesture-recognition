@@ -70,6 +70,15 @@ The following tables describe the source and constraint files, excluding IP core
 | --- | --- |
 | `constrs_1/new/constraint_1.xdc` | Assigns board pins and I/O standards for the camera, display, HDMI control, reset, and LED signals, and overrides dedicated clock routing for the camera pixel clock. |
 
+### SNN Inference and Memory
+
+| File | Description |
+| --- | --- |
+| `rtl/snn_core/src/gesture_snn_top.sv` | Top-level two-layer fully connected SNN inference engine. Time-multiplexes a single `lif_neuron` across all hidden and output neurons, performs multiplier-free spike-gated accumulation, tracks output spike counts over `NUM_STEPS` timesteps, and outputs the `argmax` classification result. |
+| `rtl/snn_core/src/bram_L1.sv` | Parameterized single-port synchronous Block RAM module (1-cycle read latency) using (* ram_style = "block" *) so Vivado automatically infers and cascades RAMB36E1/RAMB18E1 primitives. Supports $readmemh initialization for weight ROMs as well as membrane potentials. |
+| `rtl/snn_core/sim/gesture_snn_top_tb.sv` | Simulation testbench for `gesture_snn_top.sv`. Models a 1-cycle latency external input spike buffer, loads binary spike trains from `input_spikes.mem`, runs inference, and logs latency, per-class spike counts, and predicted class. |
+| `rtl/snn_core/sim/memory_tb.sv` | A simple test bench that verifies initialization and read access of inferred synchronous BRAM memory. |
+
 ## IP cores and source connections
 
 Paths below are relative to `EC551_project.srcs/sources_1/`. The `.xci` files store Vivado IP configurations; generate their output products in Vivado 2024.2 when rebuilding the project.
@@ -120,3 +129,58 @@ PS fabric clock (50 MHz) -> pll
 
 Camera pixel clock -> BUFG -> DVP capture and camera-side FIFO writes
 ```
+
+## SNN inference architecture and memory
+
+The SNN accelerator implements a two-layer fully connected spiking neural network (Input -> Hidden -> Output) trained with rate coding over `NUM_STEPS` discrete timesteps (default `20`). Classification is performed by counting output neuron spikes across all timesteps and selecting the class with the highest spike count (`argmax`).
+
+### Default network parameters
+
+| Parameter | Default | Description |
+| :--- | :--- | :--- |
+| `NUM_INPUTS` | `1024` | Flattened 32 x 32 grayscale input image size. |
+| `NUM_HIDDEN` | `128` | Number of hidden-layer LIF neurons. |
+| `NUM_OUTPUTS` | `3` | Number of gesture classes. |
+| `NUM_STEPS` | `20` | Number of rate-coding timesteps per inference. |
+| `WEIGHT_W` | `16` | Signed fixed-point synaptic weight bit width. |
+| `MEM_W` | `16` | Signed LIF membrane potential bit width. |
+| `ACC_W` | `20` | Signed synaptic current accumulator bit width. |
+
+### Resource optimization strategy
+
+To minimize LUT, flip-flop, and DSP utilization on the `xc7z020clg484-2`:
+- **Time-multiplexed LIF neuron:** A single `lif_neuron` instance is shared sequentially across all hidden and output neurons. Membrane potentials are stored in BRAM and updated in place each timestep (reset to `0` on `step_cnt == 0`).
+- **Zero-DSP synaptic integration:** Because input and hidden activations are 1-bit spikes, weighted sums are computed via spike-gated accumulation (`if (spike) acc <= acc + weight`), eliminating DSP slice usage.
+- **Multiplier-free addressing:** Weight BRAM addresses are driven by running counters reset each timestep rather than index multiplications.
+- **1-bit input spike interface:** The core requests one input spike per cycle (`o_step_idx`, `o_in_addr`, `i_in_spike`) with a 1-cycle read latency, allowing direct connection to an input spike BRAM or an on-the-fly rate encoder.
+
+### BRAM layout and Zynq-7020 utilization
+
+Network layer weight ROMs and membrane potential buffers instantiate `bram_L1.sv`. Because the Layer 1 weight matrix exceeds a single 4096-deep 36Kb BRAM, Vivado automatically cascades multiple `RAMB36E1` blocks and generates the required address decoding and output muxing via the `(* ram_style = "block" *)` synthesis attribute.
+
+| Instance | Purpose | Depth x Width | Address Width | Estimated BRAM (36Kb) |
+| :--- | :--- | :--- | :--- | :--- |
+| `u_bram_w1` | Layer 1 weights (Input -> Hidden) | `131,072 x 8-bit` | 17-bit (`[16:0]`) | 32 |
+| `u_bram_w2` | Layer 2 weights (Hidden -> Output) | `640 x 8-bit` (for 5 classes) | 10-bit (`[9:0]`) | 1 |
+| `u_bram_v1` | Hidden membrane potentials | `128 x 16-bit` | 7-bit (`[6:0]`) | 1 |
+| `u_bram_v2` | Output membrane potentials | `5 x 16-bit` | 3-bit (`[2:0]`) | 1 (or LUTRAM) |
+
+Total SNN memory footprint is ~35 of the 140 available 36Kb BRAM blocks on the Zynq-7020 (~25% utilization).
+
+### Memory initialization files
+
+Add the following `.mem` files as **Memory Initialization Files** in Vivado before synthesis and simulation:
+- `fc1_weights.mem`, `fc2_weights.mem`: Quantized 16-bit signed (two's complement) hex weights exported in row-major order (`[neuron_idx][input_idx]`), one byte per line. These are created directly from the pytorch model output using `software/models/get_weights.py`.
+- `input_spikes.mem` *(simulation only)*: Binary spike train (`0` or `1`, one bit per line) ordered by `[step_idx * NUM_INPUTS + pixel_idx]` (`20,480` lines for 20 steps x 1024 pixels).
+
+### SNN inference data path
+
+```text
+External rate encoder / spike BRAM (i_in_spike)
+  -> gesture_snn_top.sv (Layer 1 spike-gated accumulation with u_bram_w1)
+  -> Shared lif_neuron (membrane state in u_bram_v1)
+  -> hidden_spikes buffer (128-bit FF array)
+  -> gesture_snn_top.sv (Layer 2 spike-gated accumulation with u_bram_w2)
+  -> Shared lif_neuron (membrane state in u_bram_v2)
+  -> out_spike_counts (accumulated over NUM_STEPS)
+  -> Argmax -> o_pred_class / o_done
