@@ -1,7 +1,7 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0xC250E9AF8ECE080E",
+      "boundary_crc": "0xC250E9AF6DC5D340",
       "device": "xc7z020clg484-2",
       "gen_directory": "../../../../EC551_project.gen/sources_1/bd/system",
       "name": "system",
@@ -491,7 +491,7 @@
         "direction": "O",
         "parameters": {
           "CLK_DOMAIN": {
-            "value": "system_processing_system7_0_0_FCLK_CLK0",
+            "value": "system_processing_system7_0_1_FCLK_CLK0",
             "value_src": "default_prop"
           },
           "FREQ_HZ": {
@@ -561,8 +561,8 @@
       "processing_system7_0": {
         "vlnv": "xilinx.com:ip:processing_system7:5.5",
         "ip_revision": "6",
-        "xci_name": "system_processing_system7_0_0",
-        "xci_path": "ip\\system_processing_system7_0_0\\system_processing_system7_0_0.xci",
+        "xci_name": "system_processing_system7_0_1",
+        "xci_path": "ip\\system_processing_system7_0_1\\system_processing_system7_0_1.xci",
         "inst_hier_path": "processing_system7_0",
         "parameters": {
           "PCW_ACT_APU_PERIPHERAL_FREQMHZ": {
@@ -836,8 +836,8 @@
       "smartconnect_0": {
         "vlnv": "xilinx.com:ip:smartconnect:1.0",
         "ip_revision": "25",
-        "xci_name": "system_smartconnect_0_0",
-        "xci_path": "ip\\system_smartconnect_0_0\\system_smartconnect_0_0.xci",
+        "xci_name": "system_smartconnect_0_1",
+        "xci_path": "ip\\system_smartconnect_0_1\\system_smartconnect_0_1.xci",
         "inst_hier_path": "smartconnect_0",
         "parameters": {
           "NUM_SI": {
@@ -897,8 +897,8 @@
       "proc_sys_reset_0": {
         "vlnv": "xilinx.com:ip:proc_sys_reset:5.0",
         "ip_revision": "16",
-        "xci_name": "system_proc_sys_reset_0_0",
-        "xci_path": "ip\\system_proc_sys_reset_0_0\\system_proc_sys_reset_0_0.xci",
+        "xci_name": "system_proc_sys_reset_0_1",
+        "xci_path": "ip\\system_proc_sys_reset_0_1\\system_proc_sys_reset_0_1.xci",
         "inst_hier_path": "proc_sys_reset_0"
       }
     },
