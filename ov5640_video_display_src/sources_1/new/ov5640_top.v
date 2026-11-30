@@ -38,7 +38,7 @@ module ov5640_top(
     output          TFT_clk          ,
     output          TFT_de           ,
     output          TFT_pwm          ,
-    //  input           uart_rx          ,
+    output          uart_tx          ,
     //ov5640 init IIC interface
     output           SiI9022_sclk     ,
     inout           SiI9022_sdat     ,
@@ -70,6 +70,7 @@ module ov5640_top(
 
     parameter IMAGE_WIDTH  = 800;
     parameter IMAGE_HEIGHT = 480;
+    parameter GESTURE_ENCODER_METHOD = 3;
 
     parameter DDR_BASE_ADDR = 32'h1800000;
 
@@ -232,6 +233,20 @@ module ov5640_top(
     .DataVs     (image_data_vs    ),//output
     .Xaddr      (                 ),//output    [11:0]
     .Yaddr      (                 ) //output    [11:0]
+    );
+
+    gesture_pipeline #(
+        .IMAGE_WIDTH(IMAGE_WIDTH),
+        .IMAGE_HEIGHT(IMAGE_HEIGHT),
+        .ENCODER_METHOD(GESTURE_ENCODER_METHOD)
+    ) gesture_recognition (
+        .pclk(pclk_bufg_o),
+        .clk_50mhz(loc_clk50m),
+        .reset(reset_pre),
+        .frame_active(image_data_vs),
+        .pixel_valid(image_data_valid),
+        .pixel_rgb565(image_data),
+        .uart_tx(uart_tx)
     );
 
     disp_driver disp_driver(
