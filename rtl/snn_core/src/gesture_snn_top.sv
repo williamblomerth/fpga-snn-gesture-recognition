@@ -29,7 +29,9 @@ module gesture_snn_top #(
     parameter int MEM_W        = 16,   // Signed membrane potential width
     parameter int ACC_W        = 20,   // Signed synaptic current accumulator width
     parameter string W1_INIT   = "fc1_weight.mem",
-    parameter string W2_INIT   = "fc2_weight.mem"
+    parameter string W2_INIT   = "fc2_weight.mem",
+    parameter string B1_MEM_FILE   = "fc1_bias.mem",
+    parameter string B2_MEM_FILE   = "fc2_bias.mem"
 ) (
     input  logic                            clk,
     input  logic                            rst_n,
@@ -63,9 +65,11 @@ module gesture_snn_top #(
         IDLE,
         L1_INIT,
         L1_ACCUM,
+        L1_DRAIN,
         L1_LIF,
         L2_INIT,
         L2_ACCUM,
+        L2_DRAIN,
         L2_LIF,
         ARGMAX,
         DONE
@@ -131,9 +135,9 @@ module gesture_snn_top #(
     );
 
     // Layer 2 Weights (Hidden -> Output)
-    bram #(
+    bram_L1 #(
         .DEPTH      (W2_DEPTH),
-        .WIDTH      (WEIGHT_W),
+        .DATA_WIDTH      (WEIGHT_W),
         .INIT_FILE  (W2_INIT)
     ) u_bram_w2 (
         .clk   (clk),
@@ -143,26 +147,37 @@ module gesture_snn_top #(
     );
 
     // Layer 1 Membrane Potentials
-    bram #(
+    bram_L1 #(
         .DEPTH (NUM_HIDDEN),
-        .WIDTH (MEM_W)
+        .DATA_WIDTH (MEM_W)
     ) u_bram_v1 (
         .clk   (clk),
         .we    (v1_we),
         .addr  (v1_addr),
+        .wdata (v1_wdata),
         .rdata (v1_rdata)
     );
 
     // Layer 2 Membrane Potentials
-    bram #(
-        .DEPTH (NUM_HIDDEN),
-        .WIDTH (MEM_W)
+    bram_L1 #(
+        .DEPTH (NUM_OUTPUTS),
+        .DATA_WIDTH (MEM_W)
     ) u_bram_v2 (
         .clk   (clk),
         .we    (v2_we),
         .addr  (v2_addr),
+        .wdata (v2_wdata),
         .rdata (v2_rdata)
     );
+    
+    // Layer 1 & Layer 2 Biases (Q4.12 signed, matching WEIGHT_W = 16)
+    logic signed [WEIGHT_W-1:0] b1_mem [0:NUM_HIDDEN-1];
+    logic signed [WEIGHT_W-1:0] b2_mem [0:NUM_OUTPUTS-1];
+
+    initial begin
+        $readmemh(B1_MEM_FILE, b1_mem);
+        $readmemh(B2_MEM_FILE, b2_mem);
+    end
 
     // -------------------------------------------------------------------------
     // Single Shared LIF Neuron
@@ -248,7 +263,7 @@ module gesture_snn_top #(
                 // Layer 1: Input -> Hidden
                 // -------------------------------------------------------------
                 L1_INIT: begin
-                    syn_acc     <= '0;
+                    syn_acc     <= ACC_W'(signed'(b1_mem[hid_idx]));
                     in_idx      <= '0;
                     accum_valid <= 1'b0;
                     state       <= L1_ACCUM;
@@ -260,27 +275,24 @@ module gesture_snn_top #(
                         syn_acc <= syn_acc + ACC_W'(w1_rdata);
                     end
 
-                    // Issue next read or drain the 1-cycle pipeline
+                    // Current cycle's address (in_idx, w1_addr) is latched by BRAM/TB on this posedge
                     if (in_idx == NUM_INPUTS - 1) begin
-                        if (accum_valid) begin
-                            // Drain cycle complete
-                            accum_valid <= 1'b0;
-                            state       <= L1_LIF;
-                        end else begin
-                            // Edge case: NUM_INPUTS == 1
-                            accum_valid <= 1'b1;
-                        end
+                        // Final read has been issued; drain it next cycle
+                        state <= L1_DRAIN;
                     end else begin
-                        if (!accum_valid) begin
-                            // Cycle 0: wait for addr 0 to return, then advance
-                            accum_valid <= 1'b1;
-                            in_idx      <= in_idx + 1'b1;
-                            w1_addr     <= w1_addr + 1'b1;
-                        end else begin
-                            in_idx      <= in_idx + 1'b1;
-                            w1_addr     <= w1_addr + 1'b1;
-                        end
+                        accum_valid <= 1'b1;
+                        in_idx      <= in_idx + 1'b1;
+                        w1_addr     <= w1_addr + 1'b1;
                     end
+                end
+
+                L1_DRAIN: begin
+                    // Accumulate the final fetched weight (in_idx == NUM_INPUTS - 1)
+                    if (i_in_spike) begin
+                        syn_acc <= syn_acc + ACC_W'(w1_rdata);
+                    end
+                    accum_valid <= 1'b0;
+                    state       <= L1_LIF;
                 end
 
                 L1_LIF: begin
@@ -303,7 +315,7 @@ module gesture_snn_top #(
                 // Layer 2: Hidden -> Output
                 // -------------------------------------------------------------
                 L2_INIT: begin
-                    syn_acc      <= '0;
+                    syn_acc      <= ACC_W'(signed'(b2_mem[out_idx]));
                     hid_idx      <= '0;
                     accum_valid  <= 1'b0;
                     hid_spike_d1 <= 1'b0;
@@ -320,17 +332,22 @@ module gesture_snn_top #(
                     hid_spike_d1 <= hidden_spikes[hid_idx];
 
                     if (hid_idx == NUM_HIDDEN - 1) begin
-                        if (accum_valid) begin
-                            accum_valid <= 1'b0;
-                            state       <= L2_LIF;
-                        end else begin
-                            accum_valid <= 1'b1;
-                        end
+                        // Final read has been issued; drain it next cycle
+                        state <= L2_DRAIN;
                     end else begin
                         accum_valid <= 1'b1;
                         hid_idx     <= hid_idx + 1'b1;
                         w2_addr     <= w2_addr + 1'b1;
                     end
+                end
+
+                L2_DRAIN: begin
+                    // Accumulate the final fetched weight (hid_idx == NUM_HIDDEN - 1)
+                    if (hid_spike_d1) begin
+                        syn_acc <= syn_acc + ACC_W'(w2_rdata);
+                    end
+                    accum_valid <= 1'b0;
+                    state       <= L2_LIF;
                 end
 
                 L2_LIF: begin

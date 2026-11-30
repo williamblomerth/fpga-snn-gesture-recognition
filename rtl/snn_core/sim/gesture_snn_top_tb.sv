@@ -26,15 +26,17 @@ module tb_gesture_snn_top;
     // -------------------------------------------------------------------------
     localparam int    NUM_INPUTS  = 1024; // 32x32 grayscale
     localparam int    NUM_HIDDEN  = 128;
-    localparam int    NUM_OUTPUTS = 5;    // Match len(data.classes)
+    localparam int    NUM_OUTPUTS = 3;    // Match len(data.classes)
     localparam int    NUM_STEPS   = 20;
-    localparam int    WEIGHT_W    = 8;
+    localparam int    WEIGHT_W    = 16;
     localparam int    MEM_W       = 16;
     localparam int    ACC_W       = 20;
 
-    localparam string W1_INIT     = "fc1_weights.mem";
-    localparam string W2_INIT     = "fc2_weights.mem";
-    localparam string SPIKE_FILE  = "input_spikes.mem";
+    localparam string W1_INIT     = "fc1_weight.mem";
+    localparam string W2_INIT     = "fc2_weight.mem";
+    localparam string B1_MEM_FILE     = "fc1_bias.mem";
+    localparam string B2_MEM_FILE     = "fc2_bias.mem";    
+    localparam string SPIKE_FILE  = "scissors_001.mem";  //change for desired single test
 
     localparam int    CLK_PERIOD  = 10;   // 100 MHz
     localparam int    TIMEOUT_CYC = 5_000_000;
@@ -76,7 +78,9 @@ module tb_gesture_snn_top;
         .MEM_W       (MEM_W),
         .ACC_W       (ACC_W),
         .W1_INIT     (W1_INIT),
-        .W2_INIT     (W2_INIT)
+        .W2_INIT     (W2_INIT),
+        .B1_MEM_FILE(B1_MEM_FILE),
+        .B2_MEM_FILE(B2_MEM_FILE)
     ) dut (
         .clk          (clk),
         .rst_n        (rst_n),
@@ -162,5 +166,14 @@ module tb_gesture_snn_top;
         $display("Simulation finished.");
         $finish;
     end
-
+        always @(posedge clk) begin
+            if (dut.state == dut.L1_LIF && dut.step_cnt < 2 && dut.hid_idx < 5) begin
+                $display("T0 L1 hid=%0d | syn_acc=%0d | mem_next=%0d | spike=%b | w1=%0d",
+                         dut.hid_idx, dut.syn_acc, dut.lif_mem_next, dut.lif_spike, dut.w1_rdata);
+            end
+            if (dut.state == dut.L2_LIF && dut.step_cnt < 2) begin
+                $display("T0 L2 out=%0d | hid_spikes=%b | syn_acc=%0d | mem_next=%0d | spike=%b",
+                         dut.out_idx, dut.hidden_spikes, dut.syn_acc, dut.lif_mem_next, dut.lif_spike);
+            end
+        end
 endmodule

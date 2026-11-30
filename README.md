@@ -75,11 +75,9 @@ The following tables describe the source and constraint files, excluding IP core
 | File | Description |
 | --- | --- |
 | `rtl/snn_core/src/gesture_snn_top.sv` | Top-level two-layer fully connected SNN inference engine. Time-multiplexes a single `lif_neuron` across all hidden and output neurons, performs multiplier-free spike-gated accumulation, tracks output spike counts over `NUM_STEPS` timesteps, and outputs the `argmax` classification result. |
-| `rtl/snn_core/src/bram_L1.sv` | Parameterized single-port synchronous Block RAM module (1-cycle read latency) using (* ram_style = "block" *) so Vivado automatically infers and cascades RAMB36E1/RAMB18E1 primitives. Supports $readmemh initialization for weight ROMs. |
-| `rtl/snn_core/src/BRAM_SINGLE_MACRO.v` | AMD macro for use in 7 Series single port Block RAM. Adapted to the project for specific use for smaller memory needs, including the second network layer weights and the membrane potentials. |
-| `rtl/snn_core/sim/gesture_snn_top_tb.sv` | Simulation testbench for `gesture_snn_top.sv`. Models a 1-cycle latency external input spike buffer, loads binary spike trains from input_spikes.mem, runs inference, and logs latency, per-class spike counts, and predicted class. |
-| `rtl/snn_core/sim/memory_tb.sv` | A simple test bench that verifies initialization and read access of BRAM memory for layer 1 weights. |
-| `rtl/snn_core/sim/bram_macro_tb.sv` | A simple test bench that verifies initialization and read access of BRAM memory macro for layer 2 weights and membrane potentials. |
+| `rtl/snn_core/src/bram_L1.sv` | Parameterized single-port synchronous Block RAM module (1-cycle read latency) using (* ram_style = "block" *) so Vivado automatically infers and cascades RAMB36E1/RAMB18E1 primitives. Supports $readmemh initialization for weight ROMs as well as membrane potentials. |
+| `rtl/snn_core/sim/gesture_snn_top_tb.sv` | Simulation testbench for `gesture_snn_top.sv`. Models a 1-cycle latency external input spike buffer, loads binary spike trains from `input_spikes.mem`, runs inference, and logs latency, per-class spike counts, and predicted class. |
+| `rtl/snn_core/sim/memory_tb.sv` | A simple test bench that verifies initialization and read access of inferred synchronous BRAM memory. |
 
 ## IP cores and source connections
 
@@ -158,13 +156,14 @@ To minimize LUT, flip-flop, and DSP utilization on the `xc7z020clg484-2`:
 
 ### BRAM layout and Zynq-7020 utilization
 
-Network layer 1 weight ROMs and membrane potential buffers instantiate `bram_L1.sv`. Because the Layer 1 weight matrix exceeds a single 4096-deep 36Kb BRAM, Vivado automatically cascades multiple `RAMB36E1` blocks and generates the required address decoding and output muxing via the `(* ram_style = "block" *)` synthesis attribute.
+Network layer weight ROMs and membrane potential buffers instantiate `bram_L1.sv`. Because the Layer 1 weight matrix exceeds a single 4096-deep 36Kb BRAM, Vivado automatically cascades multiple `RAMB36E1` blocks and generates the required address decoding and output muxing via the `(* ram_style = "block" *)` synthesis attribute.
 
 | Instance | Purpose | Depth x Width | Address Width | Estimated BRAM (36Kb) |
 | :--- | :--- | :--- | :--- | :--- |
 | `u_bram_w1` | Layer 1 weights (Input -> Hidden) | `131,072 x 8-bit` | 17-bit (`[16:0]`) | 32 |
-
-The layer 2 weights and membrane potentials (`u_bram_w2`, `u_bram_v1`, `u_bram_v2`) use one BRAM block each, instantiating `BRAM_SINGLE_MACRO.v`.
+| `u_bram_w2` | Layer 2 weights (Hidden -> Output) | `640 x 8-bit` (for 5 classes) | 10-bit (`[9:0]`) | 1 |
+| `u_bram_v1` | Hidden membrane potentials | `128 x 16-bit` | 7-bit (`[6:0]`) | 1 |
+| `u_bram_v2` | Output membrane potentials | `5 x 16-bit` | 3-bit (`[2:0]`) | 1 (or LUTRAM) |
 
 Total SNN memory footprint is ~35 of the 140 available 36Kb BRAM blocks on the Zynq-7020 (~25% utilization).
 
