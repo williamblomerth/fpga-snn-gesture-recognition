@@ -29,8 +29,8 @@ module tb_gesture_snn_top;
     localparam int    NUM_OUTPUTS = 3;    // Match len(data.classes)
     localparam int    NUM_STEPS   = 20;
     localparam int    WEIGHT_W    = 16;
-    localparam int    MEM_W       = 16;
-    localparam int    ACC_W       = 20;
+    localparam int    MEM_W       = 24;
+    localparam int    ACC_W       = 24;
 
     localparam string W1_INIT     = "fc1_weight.mem";
     localparam string W2_INIT     = "fc2_weight.mem";
