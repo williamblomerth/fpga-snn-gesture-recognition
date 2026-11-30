@@ -4,9 +4,17 @@ This repository contains a Zynq camera display and an FPGA spiking neural networ
 
 ## How to use
 
-Use **Vivado 2024.2** and a project targeting **`xc7z020clg484-2`**. The repository provides the design sources, IP configurations, block design, and constraints. Other Vivado versions may require IP upgrades or regenerated output products.
+### See the result
+
+Open a serial terminal and select the port receiving the UART output. Set it to **115200 baud, 8 data bits, no parity, 1 stop bit, and no flow control**. Each prediction appears on its own line as a class digit, for example `1`.
+
+The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image and uses Phase encoding (`GESTURE_ENCODER_METHOD = 3`) over 20 steps. It skips incoming frames while processing an accepted frame. Each prediction is one ASCII digit (`0`, `1`, or `2`) followed by CR/LF.
+
+The digits are raw class IDs. Confirm their label order from the training metadata before mapping them to rock, paper, or scissors. The model returns a class even when no hand is visible.
 
 ### Add sources and build
+
+Use **Vivado 2024.2** and a project targeting **`xc7z020clg484-2`**. The repository provides the design sources, IP configurations, block design, and constraints. Other Vivado versions may require IP upgrades or regenerated output products.
 
 1. Add the video RTL from `ov5640_video_display_src/sources_1/new/` and `ov5640_video_display_src/sources_1/imports/`. Set `ov5640_top` as the top module. The prediction output uses `uart_data_tx.v` and `uart_byte_tx.v`.
 2. Add `system.bd` and the PLL and FIFO IP configurations. Validate the block design, generate output products, and create the HDL wrapper `system_wrapper`. Add `ov5640_video_display_src/constrs_1/new/constraint_1.xdc` to the constraints set and review it for your target.
@@ -36,12 +44,6 @@ Use **Vivado 2024.2** and a project targeting **`xc7z020clg484-2`**. The reposit
 Add `rtl/snn_core/sim/gesture_pipeline_tb.sv` under **Simulation Sources** and select `gesture_pipeline_tb` as the simulation top. Make the four `fc*.mem` files available in the simulator's working directory. The test checks frame capture, buffer ownership, inference, and the serial result.
 
 The `*_001.mem` spike trains and `*_gray.mem` grayscale images are simulation fixtures. Add them only for the corresponding SNN or encoder tests.
-
-### Read the result
-
-The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image and uses Phase encoding (`GESTURE_ENCODER_METHOD = 3`) over 20 steps. It skips incoming frames while processing an accepted frame. Each prediction is one ASCII digit (`0`, `1`, or `2`) followed by CR/LF at **115200 baud, 8N1, no flow control**.
-
-The digits are raw class IDs. Confirm their label order from the training metadata before mapping them to rock, paper, or scissors. The model returns a class even when no hand is visible.
 
 ## Source file descriptions
 
