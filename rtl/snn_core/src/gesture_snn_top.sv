@@ -26,8 +26,8 @@ module gesture_snn_top #(
     parameter int NUM_OUTPUTS  = 3,   // Number of gesture classes
     parameter int NUM_STEPS    = 20,   // Rate-coding timesteps (default in train_snn_rate.py)
     parameter int WEIGHT_W     = 16,    // Signed fixed-point weight width
-    parameter int MEM_W        = 16,   // Signed membrane potential width
-    parameter int ACC_W        = 20,   // Signed synaptic current accumulator width
+    parameter int MEM_W        = 24,   // Signed membrane potential width
+    parameter int ACC_W        = 24,   // Signed synaptic current accumulator width
     parameter string W1_INIT   = "fc1_weight.mem",
     parameter string W2_INIT   = "fc2_weight.mem",
     parameter string B1_MEM_FILE   = "fc1_bias.mem",

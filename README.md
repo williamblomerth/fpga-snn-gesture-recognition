@@ -1,10 +1,19 @@
 # FPGA SNN Gesture Recognition
 
-This repository contains the Vivado source files for a Zynq-based Real time video display project
+This repository contains a Zynq camera display and an FPGA spiking neural network for rock, paper, and scissors recognition. The recognition path branches off the captured RGB565 pixels and reports predictions over UART.
+
+## Build and use gesture recognition
+
+1. In the Vivado project for the working video design, keep `ov5640_top` as the top. Add `rtl/gesture_pipeline.sv`, `rtl/image_process/spike_encoder.sv`, the three SystemVerilog files in `rtl/snn_core/src/`, and `uart_data_tx.v` and `uart_byte_tx.v` from the video design's `sources_1/imports/`.
+2. Add the four `fc*.mem` files from `rtl/snn_core/mem/` as memory initialization sources. For standalone simulation, make these files available under their original names in the simulator's working directory. Use `gesture_pipeline_tb` as the simulation top to check capture through UART.
+3. Constrain `uart_tx` in the board's XDC to the pin wired to the serial receiver, with the I/O standard for that bank. This repository does not define that pin. If using an external USB-to-UART adapter, connect it to the FPGA's UART TX and ground and match the I/O voltage.
+4. Open a serial terminal at **115200 baud, 8 data bits, no parity, 1 stop bit**. Each completed prediction sends one ASCII class digit (`0`, `1`, or `2`) followed by CR/LF. Verify the class order from the training run before assigning gesture names to those digits.
+
+The pipeline samples the center of each cell on a 32×32 grid across the 800×480 camera frame. The board build defaults to Phase encoding (`GESTURE_ENCODER_METHOD = 3`) over 20 steps with the bundled three-class FPGA weights. While inference and UART own the captured frame, the display continues and the recognizer skips intervening frames. The model emits a class for every accepted frame, including frames without a hand.
 
 ## Vivado version compatibility
 
-The files in `EC551_project.srcs/` were created using **AMD Vivado 2024.2**. The project uses IP cores from that version, so Vivado 2024.2 is the recommended version for working with these sources.
+The files in `ov5640_video_display_src/` were created using **AMD Vivado 2024.2**. The project uses IP cores from that version, so Vivado 2024.2 is the recommended version for working with these sources.
 
 Opening or rebuilding the design in another Vivado version may not work directly. Differences in IP versions and block design compatibility may require IP upgrades, regeneration of output products, or manual changes. Compatibility with other Vivado versions is not guaranteed.
 
@@ -16,15 +25,15 @@ The complete design therefore cannot be programmed directly onto a conventional 
 
 ## Repository contents
 
-- `EC551_project.srcs/`: Vivado design sources, IP configuration files, block design, and constraints.
-- `EC551_project.srcs/sources_1/bd/system/system.bd`: Zynq system block design.
-- `EC551_project.srcs/constrs_1/new/constraint_1.xdc`: Hardware constraints.
+- `ov5640_video_display_src/`: Vivado design sources, IP configuration files, block design, and constraints.
+- `ov5640_video_display_src/sources_1/bd/system/system.bd`: Zynq system block design.
+- `ov5640_video_display_src/constrs_1/new/constraint_1.xdc`: Hardware constraints.
 
 The repository currently contains the source directory rather than a complete Vivado project (`.xpr`). To work with the design, create a project in Vivado 2024.2 for the appropriate Zynq device, add the supplied sources and constraints, and validate the block design and IP configuration before synthesis and implementation.
 
 ## Source file descriptions
 
-The following tables describe the source and constraint files, excluding IP cores and block design files. Paths are relative to `EC551_project.srcs/`.
+The following tables describe the source and constraint files, excluding IP cores and block design files. Paths are relative to `ov5640_video_display_src/`.
 
 ### Camera capture and top-level integration
 
@@ -76,12 +85,12 @@ The following tables describe the source and constraint files, excluding IP core
 | --- | --- |
 | `rtl/snn_core/src/gesture_snn_top.sv` | Top-level two-layer fully connected SNN inference engine. Time-multiplexes a single `lif_neuron` across all hidden and output neurons, performs multiplier-free spike-gated accumulation, tracks output spike counts over `NUM_STEPS` timesteps, and outputs the `argmax` classification result. |
 | `rtl/snn_core/src/bram_L1.sv` | Parameterized single-port synchronous Block RAM module (1-cycle read latency) using (* ram_style = "block" *) so Vivado automatically infers and cascades RAMB36E1/RAMB18E1 primitives. Supports $readmemh initialization for weight ROMs as well as membrane potentials. |
-| `rtl/snn_core/sim/gesture_snn_top_tb.sv` | Simulation testbench for `gesture_snn_top.sv`. Models a 1-cycle latency external input spike buffer, loads binary spike trains from `input_spikes.mem`, runs inference, and logs latency, per-class spike counts, and predicted class. |
+| `rtl/snn_core/sim/gesture_snn_top_tb.sv` | Simulation testbench for `gesture_snn_top.sv`. Models a 1-cycle latency external input spike buffer, loads a binary spike train from a selected `*_001.mem` fixture, runs inference, and logs latency, per-class spike counts, and predicted class. |
 | `rtl/snn_core/sim/memory_tb.sv` | A simple test bench that verifies initialization and read access of inferred synchronous BRAM memory. |
 
 ## IP cores and source connections
 
-Paths below are relative to `EC551_project.srcs/sources_1/`. The `.xci` files store Vivado IP configurations; generate their output products in Vivado 2024.2 when rebuilding the project.
+Paths below are relative to `ov5640_video_display_src/sources_1/`. The `.xci` files store Vivado IP configurations; generate their output products in Vivado 2024.2 when rebuilding the project.
 
 | IP configuration | Purpose and source connection |
 | --- | --- |
@@ -143,8 +152,8 @@ The SNN accelerator implements a two-layer fully connected spiking neural networ
 | `NUM_OUTPUTS` | `3` | Number of gesture classes. |
 | `NUM_STEPS` | `20` | Number of rate-coding timesteps per inference. |
 | `WEIGHT_W` | `16` | Signed fixed-point synaptic weight bit width. |
-| `MEM_W` | `16` | Signed LIF membrane potential bit width. |
-| `ACC_W` | `20` | Signed synaptic current accumulator bit width. |
+| `MEM_W` | `24` | Signed LIF membrane potential bit width. |
+| `ACC_W` | `24` | Signed synaptic current accumulator bit width. |
 
 ### Resource optimization strategy
 
@@ -162,8 +171,8 @@ Network layer weight ROMs and membrane potential buffers instantiate `bram_L1.sv
 | :--- | :--- | :--- | :--- | :--- |
 | `u_bram_w1` | Layer 1 weights (Input -> Hidden) | `131,072 x 8-bit` | 17-bit (`[16:0]`) | 32 |
 | `u_bram_w2` | Layer 2 weights (Hidden -> Output) | `640 x 8-bit` (for 5 classes) | 10-bit (`[9:0]`) | 1 |
-| `u_bram_v1` | Hidden membrane potentials | `128 x 16-bit` | 7-bit (`[6:0]`) | 1 |
-| `u_bram_v2` | Output membrane potentials | `5 x 16-bit` | 3-bit (`[2:0]`) | 1 (or LUTRAM) |
+| `u_bram_v1` | Hidden membrane potentials | `128 x 24-bit` | 7-bit (`[6:0]`) | 1 |
+| `u_bram_v2` | Output membrane potentials | `3 x 24-bit` | 2-bit (`[1:0]`) | 1 (or LUTRAM) |
 
 Total SNN memory footprint is ~35 of the 140 available 36Kb BRAM blocks on the Zynq-7020 (~25% utilization).
 
@@ -171,7 +180,7 @@ Total SNN memory footprint is ~35 of the 140 available 36Kb BRAM blocks on the Z
 
 Add the following `.mem` files as **Memory Initialization Files** in Vivado before synthesis and simulation:
 - `fc1_weights.mem`, `fc2_weights.mem`: Quantized 16-bit signed (two's complement) hex weights exported in row-major order (`[neuron_idx][input_idx]`), one byte per line. These are created directly from the pytorch model output using `software/models/get_weights.py`.
-- `input_spikes.mem` *(simulation only)*: Binary spike train (`0` or `1`, one bit per line) ordered by `[step_idx * NUM_INPUTS + pixel_idx]` (`20,480` lines for 20 steps x 1024 pixels).
+- `*_001.mem` *(simulation only)*: Binary spike train (`0` or `1`, one bit per line) ordered by `[step_idx * NUM_INPUTS + pixel_idx]` (`20,480` lines for 20 steps x 1024 pixels).
 
 ### SNN inference data path
 

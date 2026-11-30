@@ -25,6 +25,46 @@ module spike_encoder #(
 
     localparam int MAX_PIXEL = (1 << PIXEL_W) - 1;
 
+    // The board configuration uses small combinational ROMs so that the
+    // one-cycle BRAM-to-accumulator path has no runtime divide or modulo.
+    if (PIXEL_W == 8 && NUM_STEPS == 20 && (METHOD == 1 || METHOD == 2)) begin : packed20
+        (* rom_style = "distributed" *) logic [4:0] rates [0:255];
+        for (genvar pixel = 0; pixel < 256; pixel++) begin : rate_entry
+            assign rates[pixel] = 5'((pixel * 20 + 127) / 255);
+        end
+        wire [4:0] rate = rates[i_pixel];
+        if (METHOD == 1) begin : early
+            assign o_spike = i_step_idx < rate;
+        end else begin : late
+            assign o_spike = i_step_idx < 5'd20 && i_step_idx >= 5'd20 - rate;
+        end
+    end else if (PIXEL_W == 8 && NUM_INPUTS == 1024 && NUM_STEPS == 20 &&
+                 (METHOD == 0 || METHOD == 3)) begin : spread20
+        (* rom_style = "distributed" *) logic [4:0] rates [0:255];
+        (* rom_style = "distributed" *) logic [4:0] phases [0:1023];
+        (* rom_style = "distributed" *) logic [19:0] trains [0:1023];
+
+        function automatic [19:0] make_train(input int rate, input int phase);
+            for (int step = 0; step < 20; step++)
+                make_train[step] = rate <= 20 && phase < 20 &&
+                    ((step * rate + phase) % 20 + rate >= 20);
+        endfunction
+
+        for (genvar pixel = 0; pixel < 256; pixel++) begin : rate_entry
+            assign rates[pixel] = 5'((pixel * 20 + 127) / 255);
+        end
+        for (genvar addr = 0; addr < 1024; addr++) begin : phase_entry
+            assign phases[addr] = 5'((addr * 37) % 20);
+        end
+        for (genvar entry = 0; entry < 1024; entry++) begin : train_entry
+            localparam logic [19:0] TRAIN = make_train(entry / 32, entry % 32);
+            assign trains[entry] = TRAIN;
+        end
+
+        wire [4:0] phase_offset = METHOD == 3 ? phases[i_pixel_idx] : 5'd0;
+        wire [19:0] train = trains[{rates[i_pixel], phase_offset}];
+        assign o_spike = (i_step_idx < 20) ? train[i_step_idx] : 1'b0;
+    end else begin : generic_encoder
     // ---------------------------------------------------------
     // Internal signals
     // ---------------------------------------------------------
@@ -150,6 +190,7 @@ module spike_encoder #(
 
         endcase
 
+    end
     end
 
 endmodule

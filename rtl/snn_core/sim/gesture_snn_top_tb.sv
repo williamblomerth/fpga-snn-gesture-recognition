@@ -29,8 +29,8 @@ module tb_gesture_snn_top;
     localparam int    NUM_OUTPUTS = 3;    // Match len(data.classes)
     localparam int    NUM_STEPS   = 20;
     localparam int    WEIGHT_W    = 16;
-    localparam int    MEM_W       = 16;
-    localparam int    ACC_W       = 20;
+    localparam int    MEM_W       = 24;
+    localparam int    ACC_W       = 24;
 
     localparam string W1_INIT     = "fc1_weight.mem";
     localparam string W2_INIT     = "fc2_weight.mem";
@@ -63,7 +63,7 @@ module tb_gesture_snn_top;
     logic spike_mem [0:(NUM_STEPS * NUM_INPUTS)-1];
 
     always_ff @(posedge clk) begin
-        i_in_spike <= spike_mem[(o_step_idx * NUM_INPUTS) + o_in_addr];
+        i_in_spike <= rst_n ? spike_mem[(o_step_idx * NUM_INPUTS) + o_in_addr] : 1'b0;
     end
 
     // -------------------------------------------------------------------------
@@ -145,10 +145,9 @@ module tb_gesture_snn_top;
         // Initialize inputs
         rst_n      = 1'b0;
         i_start    = 1'b0;
-        i_in_spike = 1'b0;
 
         // Hold reset for 5 cycles
-        repeat (5) @(posedge clk);
+        repeat (5) @(negedge clk);
         rst_n = 1'b1;
         repeat (2) @(posedge clk);
 
