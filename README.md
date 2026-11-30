@@ -10,7 +10,13 @@ Open a serial terminal and select the port receiving the UART output. Set it to 
 
 The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image and uses Phase encoding (`GESTURE_ENCODER_METHOD = 3`) over 20 steps. It skips incoming frames while processing an accepted frame. Each prediction is one ASCII digit (`0`, `1`, or `2`) followed by CR/LF.
 
-The digits are raw class IDs. Confirm their label order from the training metadata before mapping them to rock, paper, or scissors. The model returns a class even when no hand is visible.
+| UART digit | Gesture suggested by the bundled grayscale samples |
+| --- | --- |
+| `0` | Scissors |
+| `1` | Paper |
+| `2` | Rock |
+
+This mapping is inferred from sample predictions with Phase encoding. The Scissors sample tied across all three classes and returned `0` because the core picks the lowest ID on a tie. The original training label order is unconfirmed. The model returns a class even when no hand is visible.
 
 ### Add sources and build
 
