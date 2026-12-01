@@ -3,35 +3,82 @@ import torch.nn as nn
 import snntorch as snn
 from snntorch import surrogate
 
-# Define surrogate gradient for LIF activation
-spike_grad = surrogate.fast_sigmoid(slope=25)
 
-
-# Build a 2-layer SNN Architecture
 class GestureSNN(nn.Module):
-    def __init__(self, num_classes):
+    """Two-layer spiking network with a configurable hidden layer.
+
+    Input: [timesteps, batch, input_features]
+    Output: [timesteps, batch, num_classes]
+    """
+
+    def __init__(self, num_classes, hidden_size=128, beta=0.8):
         super().__init__()
-        # Input layer: 32x32 = 1024 downsampled pixels -> 128 hidden neurons
-        self.fc1 = nn.Linear(1024, 128)
-        self.lif1 = snn.Leaky(beta=0.8, spike_grad=spike_grad)
 
-        # Output layer: 128 hidden neurons -> num_classes gesture classes
-        self.fc2 = nn.Linear(128, num_classes)
-        self.lif2 = snn.Leaky(beta=0.8, spike_grad=spike_grad)
+        if num_classes < 1 or hidden_size < 1:
+            raise ValueError("num_classes and hidden_size must be positive")
 
-    def forward(self, x, num_steps=32):
-        # Initialize membrane potentials
+        spike_grad = surrogate.fast_sigmoid(slope=25)
+
+        # Infer input_features from the first forward pass.
+        self.fc1 = nn.LazyLinear(hidden_size)
+        self.lif1 = snn.Leaky(beta=beta, spike_grad=spike_grad)
+
+        # Connect hidden neurons to output classes.
+        self.fc2 = nn.Linear(hidden_size, num_classes)
+        self.lif2 = snn.Leaky(beta=beta, spike_grad=spike_grad)
+
+    def forward(self, x, num_steps=None, return_hidden_spikes=False):
+        """Run the SNN; optionally return hidden spikes for diagnostics."""
+
+        if x.ndim != 3:
+            raise ValueError(
+                f"Expected [T, batch, features], got {tuple(x.shape)}"
+            )
+
+        if x.shape[0] < 1 or x.shape[1] < 1 or x.shape[2] < 1:
+            raise ValueError(
+                "Input must have positive time, batch, and feature dimensions"
+            )
+
+        # Infer timesteps from input unless explicitly provided.
+        if num_steps is None:
+            num_steps = x.shape[0]
+
+        if num_steps != x.shape[0]:
+            raise ValueError(
+                f"num_steps={num_steps} does not match input T={x.shape[0]}"
+            )
+
+        # Reset membrane potentials for each new batch.
         mem1 = self.lif1.reset_mem()
         mem2 = self.lif2.reset_mem()
 
-        spk2_rec = []  # Record output spikes
+        hidden_spikes = [] if return_hidden_spikes else None
+        output_spikes = []
 
-        # Batch this transform because inputs are known for all steps.
-        cur1_rec = self.fc1(x)
+        # Calculate input currents for all timesteps.
+        input_currents = self.fc1(x)
+
+        # Simulate the SNN over time.
         for step in range(num_steps):
-            spk1, mem1 = self.lif1(cur1_rec[step], mem1)
-            cur2 = self.fc2(spk1)
-            spk2, mem2 = self.lif2(cur2, mem2)
-            spk2_rec.append(spk2)
 
-        return torch.stack(spk2_rec, dim=0)  # [T, Batch, Classes]
+            # Hidden LIF layer.
+            spk1, mem1 = self.lif1(input_currents[step], mem1)
+
+            # Output LIF layer.
+            output_current = self.fc2(spk1)
+            spk2, mem2 = self.lif2(output_current, mem2)
+
+            # Optionally record hidden spikes.
+            if return_hidden_spikes:
+                hidden_spikes.append(spk1)
+
+            # Record output spikes.
+            output_spikes.append(spk2)
+
+        outputs = torch.stack(output_spikes, dim=0)
+
+        if return_hidden_spikes:
+            return outputs, torch.stack(hidden_spikes, dim=0)
+
+        return outputs

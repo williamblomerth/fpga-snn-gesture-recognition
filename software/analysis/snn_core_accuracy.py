@@ -8,9 +8,9 @@ import pandas as pd
 
 
 CLASS_MAP = {
-    "scissors": 0,
-    "paper": 1,
-    "rock": 2,
+    "paper": 0,
+    "rock": 1,
+    "scissors": 2,
 }
 
 IDX_TO_CLASS = {v: k for k, v in CLASS_MAP.items()}
