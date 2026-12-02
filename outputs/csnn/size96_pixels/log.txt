@@ -1,0 +1,15 @@
+epoch  1  train 0.723  val 0.927  test 0.745  33.9s
+epoch  2  train 0.958  val 0.980  test 0.750  32.3s
+epoch  3  train 0.989  val 0.986  test 0.774  27.4s
+epoch  4  train 0.992  val 0.988  test 0.796  28.0s
+epoch  5  train 0.994  val 0.996  test 0.774  33.7s
+epoch  6  train 0.996  val 0.994  test 0.780  33.7s
+epoch  7  train 0.996  val 0.996  test 0.817  32.5s
+epoch  8  train 0.998  val 0.998  test 0.812  34.1s
+epoch  9  train 0.997  val 0.998  test 0.790  29.4s
+epoch 10  train 0.996  val 0.996  test 0.761  28.2s
+epoch 11  train 0.997  val 0.996  test 0.780  27.9s
+epoch 12  train 0.998  val 1.000  test 0.761  27.9s
+epoch 13  train 0.999  val 0.996  test 0.750  29.9s
+epoch 14  train 0.999  val 0.998  test 0.798  28.7s
+epoch 15  train 0.999  val 0.998  test 0.761  23.8s
