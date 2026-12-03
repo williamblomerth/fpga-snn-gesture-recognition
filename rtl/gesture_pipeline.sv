@@ -12,7 +12,8 @@ module gesture_pipeline #(
     input  logic        frame_active,
     input  logic        pixel_valid,
     input  logic [15:0] pixel_rgb565,
-    output wire         uart_tx
+    output logic [1:0]  result_class,
+    output logic        result_toggle
 );
     // Release reset independently in both clock domains.
     (* ASYNC_REG = "TRUE" *) logic [1:0] camera_reset;
@@ -118,10 +119,10 @@ module gesture_pipeline #(
         .i_step_idx(step_idx_d), .o_spike(spike)
     );
 
-    typedef enum logic [1:0] {WAIT_FRAME, RUN_SNN, SEND_RESULT} state_t;
+    typedef enum logic {WAIT_FRAME, RUN_SNN} state_t;
     state_t state;
     wire snn_start = (state == WAIT_FRAME) && (ready_sync[1] != frame_released);
-    wire snn_done, uart_done;
+    wire snn_done;
     wire [1:0] prediction;
     gesture_snn_top #(.NUM_STEPS(NUM_STEPS)) snn (
         .clk(clk_50mhz), .rst_n(!inference_rst), .i_start(snn_start),
@@ -129,24 +130,18 @@ module gesture_pipeline #(
         .o_in_addr(pixel_addr), .i_in_spike(spike), .o_pred_class(prediction)
     );
 
-    // Send the raw class index as one ASCII digit followed by CR/LF.
-    wire [7:0] class_digit = 8'h30 + {6'b0, prediction};
-    uart_data_tx #(.DATA_WIDTH(24), .MSB_FIRST(1)) result_tx (
-        .clk(clk_50mhz), .rst(!inference_rst), .baud_set(3'd4),
-        .send_en((state == RUN_SNN) && snn_done),
-        .data({class_digit, 8'h0d, 8'h0a}),
-        .uart_tx(uart_tx), .uart_state(), .Tx_Done(uart_done)
-    );
-
     always_ff @(posedge clk_50mhz or posedge inference_rst) begin
         if (inference_rst) begin
             state <= WAIT_FRAME;
             frame_released <= 1'b0;
+            result_class <= '0;
+            result_toggle <= 1'b0;
         end else begin
             case (state)
                 WAIT_FRAME: if (snn_start) state <= RUN_SNN;
-                RUN_SNN: if (snn_done) state <= SEND_RESULT;
-                SEND_RESULT: if (uart_done) begin
+                RUN_SNN: if (snn_done) begin
+                    result_class <= prediction;
+                    result_toggle <= ~result_toggle;
                     frame_released <= ready_sync[1];
                     state <= WAIT_FRAME;
                 end
