@@ -200,7 +200,7 @@ module ov5640_top(
     .IMAGE_TYPE     ( 0            ),// 0: RGB; 1: JPEG
     .IMAGE_WIDTH    ( IMAGE_WIDTH  ),
     .IMAGE_HEIGHT   ( IMAGE_HEIGHT ),
-    .IMAGE_FLIP_EN  ( 1            ),// 0: not flop，1: upside down
+    .IMAGE_FLIP_EN  ( 0            ),// 0: not flop，1: upside down
     .IMAGE_MIRROR_EN( 0            ) // 0: not mirror，1: mirror
     )camera_init
     (

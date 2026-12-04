@@ -12,11 +12,11 @@ The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image
 
 | Model class ID | On-screen label |
 | --- | --- |
-| `0` | Scissors |
-| `1` | Paper |
-| `2` | Rock |
+| `0` | Paper |
+| `1` | Rock |
+| `2` | Scissors |
 
-This mapping is inferred from sample predictions with Phase encoding. The Scissors sample tied across all three classes and returned `0` because the core picks the lowest ID on a tie. The original training label order is unconfirmed. The model returns a class even when no hand is visible.
+This mapping comes from `class_to_idx` in `software/models/deterministic_phase/best.pt` and matches the bundled grayscale examples. The model returns a class even when no hand is visible.
 
 ### Add sources and build
 

@@ -54,9 +54,9 @@ module gesture_overlay (
     reg [63:0] label_text;
     always @* begin
         case (display_class)
-            2'd0: label_text = "SCISSORS";
-            2'd1: label_text = "PAPER   ";
-            2'd2: label_text = "ROCK    ";
+            2'd0: label_text = "PAPER   ";
+            2'd1: label_text = "ROCK    ";
+            2'd2: label_text = "SCISSORS";
             default: label_text = "        ";
         endcase
     end
