@@ -38,7 +38,6 @@ module ov5640_top(
     output          TFT_clk          ,
     output          TFT_de           ,
     output          TFT_pwm          ,
-    output          uart_tx          ,
     //ov5640 init IIC interface
     output           SiI9022_sclk     ,
     inout           SiI9022_sdat     ,
@@ -235,6 +234,11 @@ module ov5640_top(
     .Yaddr      (                 ) //output    [11:0]
     );
 
+    wire [1:0] gesture_class;
+    wire gesture_toggle;
+    wire [11:0] display_x, display_y;
+    wire [15:0] display_pixel_with_label;
+
     gesture_pipeline #(
         .IMAGE_WIDTH(IMAGE_WIDTH),
         .IMAGE_HEIGHT(IMAGE_HEIGHT),
@@ -246,18 +250,26 @@ module ov5640_top(
         .frame_active(image_data_vs),
         .pixel_valid(image_data_valid),
         .pixel_rgb565(image_data),
-        .uart_tx(uart_tx)
+        .result_class(gesture_class),
+        .result_toggle(gesture_toggle)
+    );
+
+    gesture_overlay overlay (
+        .clk(disp_clk), .reset(reset_pre), .frame_begin(frame_begin),
+        .result_class(gesture_class), .result_toggle(gesture_toggle),
+        .x(display_x), .y(display_y), .pixel_in(disp_data),
+        .pixel_out(display_pixel_with_label)
     );
 
     disp_driver disp_driver(
     .ClkDisp     (disp_clk       ),//input
     .rst_p       (reset          ),//input
 
-    .Data        (disp_data      ),//input
+    .Data        (display_pixel_with_label),//input
     .DataReq     (disp_data_req  ),//output
 
-    .H_Addr      (               ),//output
-    .V_Addr      (               ),//output
+    .H_Addr      (display_x      ),//output
+    .V_Addr      (display_y      ),//output
 
     .Disp_HS     (TFT_hs         ),//output
     .Disp_VS     (TFT_vs         ),//output
@@ -282,9 +294,9 @@ module ov5640_top(
 
     fifo_axi4_adapter #(
     .FIFO_DW                (16                   ),
-    .WR_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR + 1'b1 ),
+    .WR_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR         ),
     .WR_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
-    .RD_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR + 1'b1 ),
+    .RD_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR         ),
     .RD_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
 
     .AXI_DATA_WIDTH         (64                   ),
@@ -460,3 +472,4 @@ module ov5640_top(
     );
 
     endmodule
+

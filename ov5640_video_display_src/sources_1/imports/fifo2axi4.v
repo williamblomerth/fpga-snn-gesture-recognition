@@ -86,7 +86,7 @@ module fifo2axi4
 
   localparam DATA_SIZE = clogb2(AXI_DATA_WIDTH/8-1);
 
-  wire [7:0] wr_req_cnt_thresh;
+  wire [8:0] wr_req_cnt_thresh;
   wire [7:0] rd_req_cnt_thresh;
   (* mark_debug = "true" *) wire       wr_ddr3_req;
   wire       rd_ddr3_req;
@@ -130,11 +130,14 @@ module fifo2axi4
 
   assign m_axi_rready  = ~rd_fifo_alfull;
 
-  assign wr_fifo_rdreq  = m_axi_wvalid && m_axi_wready;
+  // Standard FIFO: fetch the first word before its AXI handshake, then
+  // fetch the next word only when the current word is accepted.
+  assign wr_fifo_rdreq  = (curr_state == S_WR_DATA) &&
+                          (!m_axi_wvalid || (m_axi_wready && !m_axi_wlast));
   assign rd_fifo_wrreq  = m_axi_rvalid && m_axi_rready;
   assign rd_fifo_wrdata = m_axi_rdata;
 
-  assign wr_req_cnt_thresh = (m_axi_awlen == 'd0)? 'd0 : (AXI_BURST_LEN[7:0]+1'b1);
+  assign wr_req_cnt_thresh = {1'b0, AXI_BURST_LEN[7:0]} + 9'd1;
   assign rd_req_cnt_thresh = AXI_BURST_LEN[7:0];
   assign wr_ddr3_req = (wr_fifo_rst_busy == 1'b0) && (wr_fifo_rd_cnt >= wr_req_cnt_thresh) ? 1'b1:1'b0;
   assign rd_ddr3_req = (rd_fifo_rst_busy == 1'b0) && (rd_fifo_wr_cnt <= rd_req_cnt_thresh) ? 1'b1:1'b0;

@@ -78,5 +78,3 @@ set_property PACKAGE_PIN V22 [get_ports TFT_clk]
 set_property IOSTANDARD LVCMOS33 [get_ports TFT_clk]
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets camera_pclk_IBUF]
 
-set_property IOSTANDARD LVCMOS33 [get_ports uart_tx]
-set_property PACKAGE_PIN U12 [get_ports uart_tx]

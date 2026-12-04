@@ -1,28 +1,28 @@
 # FPGA SNN Gesture Recognition
 
-This repository contains a Zynq camera display and an FPGA spiking neural network for rock, paper, and scissors recognition. The recognition path branches off the captured RGB565 pixels and reports predictions over UART.
+This repository contains a Zynq camera display and an FPGA spiking neural network for rock, paper, and scissors recognition. The recognition path branches off the captured RGB565 pixels and shows predictions on the live video.
 
 ## How to use
 
 ### See the result
 
-Open a serial terminal and select the port receiving the UART output. Set it to **115200 baud, 8 data bits, no parity, 1 stop bit, and no flow control**. Each prediction appears on its own line as a class digit, for example `1`.
+The latest prediction appears in a black panel near the upper-left corner of the live video. It displays **SCISSORS**, **PAPER**, or **ROCK** after the first prediction and updates between display frames.
 
-The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image and uses Phase encoding (`GESTURE_ENCODER_METHOD = 3`) over 20 steps. It skips incoming frames while processing an accepted frame. Each prediction is one ASCII digit (`0`, `1`, or `2`) followed by CR/LF.
+The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image and uses Phase encoding (`GESTURE_ENCODER_METHOD = 3`) over 20 steps. It skips incoming frames while processing an accepted frame.
 
-| UART digit | Gesture suggested by the bundled grayscale samples |
+| Model class ID | On-screen label |
 | --- | --- |
-| `0` | Scissors |
-| `1` | Paper |
-| `2` | Rock |
+| `0` | Paper |
+| `1` | Rock |
+| `2` | Scissors |
 
-This mapping is inferred from sample predictions with Phase encoding. The Scissors sample tied across all three classes and returned `0` because the core picks the lowest ID on a tie. The original training label order is unconfirmed. The model returns a class even when no hand is visible.
+This mapping comes from `class_to_idx` in `software/models/deterministic_phase/best.pt` and matches the bundled grayscale examples. The model returns a class even when no hand is visible.
 
 ### Add sources and build
 
 Use **Vivado 2024.2** and a project targeting **`xc7z020clg484-2`**. The repository provides the design sources, IP configurations, block design, and constraints. Other Vivado versions may require IP upgrades or regenerated output products.
 
-1. Add the video RTL from `ov5640_video_display_src/sources_1/new/` and `ov5640_video_display_src/sources_1/imports/`. Set `ov5640_top` as the top module. The prediction output uses `uart_data_tx.v` and `uart_byte_tx.v`.
+1. Add the video RTL from `ov5640_video_display_src/sources_1/new/` and `ov5640_video_display_src/sources_1/imports/`. Set `ov5640_top` as the top module.
 2. Add `system.bd` and the PLL and FIFO IP configurations. Validate the block design, generate output products, and create the HDL wrapper `system_wrapper`. Add `ov5640_video_display_src/constrs_1/new/constraint_1.xdc` to the constraints set and review it for your target.
 3. Add the five recognition files as **Design Sources**:
 
@@ -97,18 +97,17 @@ Paths in the video subsections are relative to `ov5640_video_display_src/`. Path
 
 | File | Description |
 | --- | --- |
-| `constrs_1/new/constraint_1.xdc` | Assigns board pins and I/O standards for the camera, display, HDMI control, reset, LED, and UART signals, and overrides dedicated clock routing for the camera pixel clock. |
+| `constrs_1/new/constraint_1.xdc` | Assigns board pins and I/O standards for the camera, display, HDMI control, reset and LED signals, and overrides dedicated clock routing for the camera pixel clock. |
 
-### Recognition, UART, and test files
+### Recognition and test files
 
 | File | Description |
 | --- | --- |
-| `rtl/gesture_pipeline.sv` | Samples camera pixels into a grayscale frame buffer, hands completed frames across clock domains, and sends the SNN prediction to UART. |
+| `rtl/gesture_pipeline.sv` | Samples camera pixels into a grayscale frame buffer, hands completed frames across clock domains, and publishes the SNN prediction for the display overlay. |
+| `sources_1/new/gesture_overlay.v` | Transfers the completed prediction to the display clock and draws the gesture label on the video. |
 | `rtl/image_process/spike_encoder.sv` | Converts grayscale brightness into spikes. Supports Even, Early, Late, and Phase timing. |
 | `rtl/snn_core/src/lif_neuron.sv` | Fixed-point leaky integrate-and-fire neuron shared by the hidden and output layers. |
-| `sources_1/imports/uart_data_tx.v` and `uart_byte_tx.v` | Transmit each prediction as an ASCII digit and CR/LF. |
-| `sources_1/imports/uart_data_rx.v`, `uart_byte_rx.v`, and `uart_multi_top.v` | Receive and loopback reference modules. The prediction path only uses the transmitter. |
-| `rtl/snn_core/sim/gesture_pipeline_tb.sv` | Exercises the recognition pipeline from a synthetic camera frame through the UART output. |
+| `rtl/snn_core/sim/gesture_pipeline_tb.sv` | Exercises the recognition pipeline from a synthetic camera frame through the display overlay. |
 | `rtl/image_process/sim/rate_encoder_tb.sv` | Checks Phase encoding against reference spike patterns using grayscale fixtures. |
 | `rtl/image_process/tb_spike_encoder.sv` | Standalone spike encoder testbench. |
 | `rtl/snn_core/sim/tb_lif_neuron.sv` | Checks the neuron's fixed-point state and spike output. |

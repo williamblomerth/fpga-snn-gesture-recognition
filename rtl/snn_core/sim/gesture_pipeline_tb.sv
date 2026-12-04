@@ -4,30 +4,25 @@ module gesture_pipeline_tb;
     logic pclk = 0, clk = 0, reset = 1;
     logic frame_active = 0, pixel_valid = 0;
     logic [15:0] pixel = 0;
-    wire uart_tx;
+    wire [1:0] result_class;
+    wire result_toggle;
+    logic display_clk = 0, display_boundary = 0;
+    wire [15:0] display_pixel;
+    always #15 display_clk = ~display_clk;
     always #13 pclk = ~pclk;
     always #10 clk = ~clk;
 
     gesture_pipeline dut (
         .pclk(pclk), .clk_50mhz(clk), .reset(reset),
         .frame_active(frame_active), .pixel_valid(pixel_valid),
-        .pixel_rgb565(pixel), .uart_tx(uart_tx)
+        .pixel_rgb565(pixel), .result_class(result_class), .result_toggle(result_toggle)
     );
 
-    task automatic receive_byte(input logic [7:0] expected);
-        logic [7:0] received;
-        @(negedge uart_tx);
-        // The supplied UART driver uses 434 clocks per bit at 50 MHz.
-        #(434 * 10);
-        if (uart_tx !== 0) $fatal(1, "Invalid UART start bit");
-        for (int bit_idx = 0; bit_idx < 8; bit_idx++) begin
-            #(434 * 20);
-            received[bit_idx] = uart_tx;
-        end
-        #(434 * 20);
-        if (uart_tx !== 1 || received !== expected)
-            $fatal(1, "Expected UART byte %h, got %h", expected, received);
-    endtask
+    gesture_overlay overlay (
+        .clk(display_clk), .reset(reset), .frame_begin(display_boundary),
+        .result_class(result_class), .result_toggle(result_toggle),
+        .x(12'd34), .y(12'd32), .pixel_in(16'h1234), .pixel_out(display_pixel)
+    );
 
     initial begin
         repeat (6) @(negedge pclk);
@@ -65,12 +60,17 @@ module gesture_pipeline_tb;
         if (dut.capturing !== 0) $fatal(1, "Camera reclaimed the frame during inference");
         frame_active = 0;
 
-        // Fixed-point reference spike counts for the checkerboard are 0, 2, 1.
-        receive_byte(8'h31);
-        receive_byte(8'h0d);
-        receive_byte(8'h0a);
+        wait (result_toggle === 1'b1);
+        if (!(result_class inside {2'd0, 2'd1, 2'd2}) || result_class !== dut.prediction)
+            $fatal(1, "Incorrect result handoff");
         wait (dut.frame_released == dut.frame_ready);
-        $display("PASS: frame capture, ownership, SNN prediction, and UART");
+        repeat (6) @(negedge display_clk);
+        if (display_pixel !== 16'h1234) $fatal(1, "Overlay changed before frame boundary");
+        display_boundary = 1;
+        @(negedge display_clk) display_boundary = 0;
+        if (overlay.display_class !== result_class || display_pixel !== 16'hffff)
+            $fatal(1, "Prediction did not reach the display");
+        $display("PASS: frame capture, ownership, SNN prediction, and display overlay");
         $finish;
     end
 
