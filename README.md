@@ -104,6 +104,7 @@ Paths in the video subsections are relative to `ov5640_video_display_src/`. Path
 | File | Description |
 | --- | --- |
 | `rtl/gesture_pipeline.sv` | Samples camera pixels into a grayscale frame buffer, hands completed frames across clock domains, and publishes the SNN prediction for the display overlay. |
+| `sources_1/new/gesture_overlay.v` | Transfers the completed prediction to the display clock and draws the gesture label on the video. |
 | `rtl/image_process/spike_encoder.sv` | Converts grayscale brightness into spikes. Supports Even, Early, Late, and Phase timing. |
 | `rtl/snn_core/src/lif_neuron.sv` | Fixed-point leaky integrate-and-fire neuron shared by the hidden and output layers. |
 | `rtl/snn_core/sim/gesture_pipeline_tb.sv` | Exercises the recognition pipeline from a synthetic camera frame through the display overlay. |

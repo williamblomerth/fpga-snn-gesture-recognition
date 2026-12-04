@@ -25,8 +25,8 @@ module disp_driver(
     input rst_p,
     input [`Red_Bits + `Green_Bits + `Blue_Bits - 1:0] Data,
     output DataReq,
-    output [11:0] H_Addr,
-    output [11:0] V_Addr,
+    output reg [11:0] H_Addr,
+    output reg [11:0] V_Addr,
     output reg Disp_HS,
     output reg Disp_VS,
 
@@ -51,7 +51,7 @@ module disp_driver(
         assign Disp_PCLK = ClkDisp;
     `endif
 
-    assign DataReq = Disp_DE;
+    reg pixel_valid;
 
     parameter hdat_begin = `H_Sync_Time + `H_Back_Porch + `H_Left_Border - 1'b1;
     parameter hdat_end = `H_Total_Time - `H_Right_Border - `H_Front_Porch - 1'b1;
@@ -59,8 +59,24 @@ module disp_driver(
     parameter vdat_begin  = `V_Sync_Time + `V_Back_Porch + `V_Top_Border - 1'b1;
     parameter vdat_end = `V_Total_Time - `V_Bottom_Border - `V_Front_Porch - 1'b1;
 
-    assign H_Addr = Disp_DE?(hcount_r - hdat_begin):12'd0;
-    assign V_Addr = Disp_DE?(vcount_r - vdat_begin):12'd0;
+    // The standard FIFO presents the requested pixel after the read edge.
+    assign DataReq = !rst_p &&
+                     (hcount_r >= hdat_begin) && (hcount_r < hdat_end) &&
+                     (vcount_r >= vdat_begin) && (vcount_r < vdat_end);
+
+    // Coordinates identify the FIFO output pixel, including when it passes
+    // through the overlay before being registered on the display pins.
+    always @(posedge ClkDisp or posedge rst_p) begin
+        if (rst_p) begin
+            pixel_valid <= 1'b0;
+            H_Addr <= 12'd0;
+            V_Addr <= 12'd0;
+        end else begin
+            pixel_valid <= DataReq;
+            H_Addr <= DataReq ? hcount_r - hdat_begin : 12'd0;
+            V_Addr <= DataReq ? vcount_r - vdat_begin : 12'd0;
+        end
+    end
 
     ////////////////////////////////////////////////////
     assign hcount_ov = (hcount_r >= `H_Total_Time - 1);
@@ -88,14 +104,11 @@ module disp_driver(
             vcount_r <= vcount_r;
     end
 
-    always@(posedge ClkDisp)
-        Disp_DE <= ((hcount_r >= hdat_begin)&&(hcount_r < hdat_end))&&
-                ((vcount_r >= vdat_begin)&&(vcount_r < vdat_end));
-
     always@(posedge ClkDisp) begin
         Disp_HS <= (hcount_r > `H_Sync_Time - 1);
         Disp_VS <= (vcount_r > `V_Sync_Time - 1);
-        {Disp_Red,Disp_Green,Disp_Blue} <= (Disp_DE)?Data:1'd0;
+        Disp_DE <= pixel_valid;
+        {Disp_Red,Disp_Green,Disp_Blue} <= pixel_valid ? Data : 0;
     end
 
     reg Disp_VS_dly1;
