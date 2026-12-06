@@ -6,6 +6,7 @@ This repository contains a Zynq camera display and an FPGA spiking neural networ
 
 ### See the result
 
+<<<<<<< Updated upstream
 The latest prediction appears in a black panel near the upper-left corner of the live video. It displays **SCISSORS**, **PAPER**, or **ROCK** after the first prediction and updates between display frames.
 
 The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image and uses Phase encoding (`GESTURE_ENCODER_METHOD = 3`) over 20 steps. It skips incoming frames while processing an accepted frame.
@@ -17,39 +18,57 @@ The recognizer samples the 800 ? 480 RGB565 input into a 32 ? 32 grayscale image
 | `2` | Scissors |
 
 This mapping comes from `class_to_idx` in `software/models/deterministic_phase/best.pt` and matches the bundled grayscale examples. The model returns a class even when no hand is visible.
+=======
+The latest prediction appears in a black panel near the upper-left corner of the live video. The panel appears after the first prediction and updates between display frames.
+
+| Model class ID | On-screen label |
+| --- | --- |
+| `0` | PAPER |
+| `1` | ROCK |
+| `2` | SCISSORS |
+| `3` | NO HAND (background) |
+
+The convolutional SNN reads a 32 x 32 grayscale sample of the RGB565 camera frame and runs for 20 steps. The pipeline skips frames while inference is busy.
+>>>>>>> Stashed changes
 
 ### Add sources and build
 
-Use **Vivado 2024.2** and a project targeting **`xc7z020clg484-2`**. The repository provides the design sources, IP configurations, block design, and constraints. Other Vivado versions may require IP upgrades or regenerated output products.
+From the repository root, run the batch build to generate the overlay bitstream in `data/vivado/csnn4_board/`.
 
+<<<<<<< Updated upstream
 1. Add the video RTL from `ov5640_video_display_src/sources_1/new/` and `ov5640_video_display_src/sources_1/imports/`. Set `ov5640_top` as the top module.
 2. Add `system.bd` and the PLL and FIFO IP configurations. Validate the block design, generate output products, and create the HDL wrapper `system_wrapper`. Add `ov5640_video_display_src/constrs_1/new/constraint_1.xdc` to the constraints set and review it for your target.
 3. Add the five recognition files as **Design Sources**:
+=======
+    vivado -mode batch -nojournal -nolog -source rtl/csnn/build_board_csnn4.tcl
+
+For a manual build, follow the steps below.
+
+Use **Vivado 2024.2** and target **`xc7z020clg484-2`**.
+
+1. Add the video RTL from `ov5640_video_display_src/sources_1/new/` and `ov5640_video_display_src/sources_1/imports/`. Set `ov5640_top` as the top module.
+2. Add `system.bd` and the PLL and FIFO IP configurations. Validate the block design, generate output products, and create the HDL wrapper `system_wrapper`. Add `ov5640_video_display_src/constrs_1/new/constraint_1.xdc` to the constraints set.
+3. Add these recognition files as **Design Sources**.
+>>>>>>> Stashed changes
 
    ```text
-   rtl/gesture_pipeline.sv
-   rtl/image_process/spike_encoder.sv
-   rtl/snn_core/src/gesture_snn_top.sv
+   rtl/csnn/gesture_csnn4_pipeline.sv
+   rtl/csnn/gesture_csnn4_top.sv
    rtl/snn_core/src/lif_neuron.sv
-   rtl/snn_core/src/bram_L1.sv
    ```
 
-4. Add the four model files from `rtl/snn_core/mem/` as memory initialization sources. Keep their filenames because the RTL loads them by name:
+4. Add these six files from `rtl/csnn/mem/` as memory initialization sources. Keep their filenames because the model loads them by name.
 
    ```text
-   fc1_weight.mem
-   fc1_bias.mem
-   fc2_weight.mem
-   fc2_bias.mem
+   csnn4_w1.mem
+   csnn4_b1.mem
+   csnn4_w2.mem
+   csnn4_b2.mem
+   csnn4_w3.mem
+   csnn4_b3.mem
    ```
 
-5. Run synthesis and implementation. Check the **routed Timing Summary** before generating a bitstream.
-
-### Run a simulation
-
-Add `rtl/snn_core/sim/gesture_pipeline_tb.sv` under **Simulation Sources** and select `gesture_pipeline_tb` as the simulation top. Make the four `fc*.mem` files available in the simulator's working directory. The test checks frame capture, buffer ownership, inference, and the serial result.
-
-The `*_001.mem` spike trains and `*_gray.mem` grayscale images are simulation fixtures. Add them only for the corresponding SNN or encoder tests.
+5. Run synthesis and implementation. Check the routed Timing Summary before generating a bitstream.
 
 ## Source file descriptions
 
@@ -99,7 +118,20 @@ Paths in the video subsections are relative to `ov5640_video_display_src/`. Path
 | --- | --- |
 | `constrs_1/new/constraint_1.xdc` | Assigns board pins and I/O standards for the camera, display, HDMI control, reset and LED signals, and overrides dedicated clock routing for the camera pixel clock. |
 
+<<<<<<< Updated upstream
 ### Recognition and test files
+=======
+### Recognition and overlay
+
+| File | Description |
+| --- | --- |
+| `rtl/csnn/gesture_csnn4_pipeline.sv` | Samples RGB565 frames into a grayscale buffer and publishes completed CSNN predictions. |
+| `rtl/csnn/gesture_csnn4_top.sv` | Implements the two convolution and pooling stages, spiking neurons, and four-class output. |
+| `rtl/csnn/mem/` | Contains the six weight and bias files for the CSNN. |
+| `sources_1/new/gesture_overlay.v` | Transfers predictions to the display clock and draws the corresponding label on the video. |
+
+### Previous fully connected model and tests
+>>>>>>> Stashed changes
 
 | File | Description |
 | --- | --- |
@@ -107,12 +139,16 @@ Paths in the video subsections are relative to `ov5640_video_display_src/`. Path
 | `sources_1/new/gesture_overlay.v` | Transfers the completed prediction to the display clock and draws the gesture label on the video. |
 | `rtl/image_process/spike_encoder.sv` | Converts grayscale brightness into spikes. Supports Even, Early, Late, and Phase timing. |
 | `rtl/snn_core/src/lif_neuron.sv` | Fixed-point leaky integrate-and-fire neuron shared by the hidden and output layers. |
+<<<<<<< Updated upstream
 | `rtl/snn_core/sim/gesture_pipeline_tb.sv` | Exercises the recognition pipeline from a synthetic camera frame through the display overlay. |
+=======
+| `rtl/snn_core/sim/gesture_pipeline_tb.sv` | Exercises the recognition pipeline from a synthetic camera frame through the UART output. |
+>>>>>>> Stashed changes
 | `rtl/image_process/sim/rate_encoder_tb.sv` | Checks Phase encoding against reference spike patterns using grayscale fixtures. |
 | `rtl/image_process/tb_spike_encoder.sv` | Standalone spike encoder testbench. |
 | `rtl/snn_core/sim/tb_lif_neuron.sv` | Checks the neuron's fixed-point state and spike output. |
 
-### SNN core
+### Fully connected SNN core
 
 | File | Description |
 | --- | --- |
@@ -127,7 +163,7 @@ Paths in the video subsections are relative to `ov5640_video_display_src/`. Path
 | --- | --- |
 | `software/training/` | Class filtering, image preprocessing, model definition, and SNN training. |
 | `software/models/get_weights.py` | Exports checkpoint weights as fixed-point hexadecimal words. |
-| `software/models/gesture_snn_rate.pth` | Separate Python checkpoint with 13 outputs. The FPGA uses the bundled three-class memory files. |
+| `software/models/gesture_snn_rate.pth` | Separate Python checkpoint with 13 outputs. |
 
 ## IP cores and source connections
 
@@ -172,6 +208,11 @@ PS DDR memory
   -> disp_driver.v
   -> TFT RGB, sync, and pixel-clock outputs
 
+DVP_Capture.v (RGB565, camera pixel clock)
+  -> gesture_csnn4_pipeline.sv (32 x 32 grayscale frame buffer)
+  -> gesture_csnn4_top.sv (inference at 50 MHz)
+  -> gesture_overlay.v (label drawn in the display clock domain)
+
 PS fabric clock (50 MHz) -> pll
   -> 100 MHz: AXI controller, FIFO AXI sides, and block design AXI interface
   -> ~33.33 MHz: display driver and display-side FIFO reads
@@ -180,7 +221,7 @@ PS fabric clock (50 MHz) -> pll
 Camera pixel clock -> BUFG -> DVP capture and camera-side FIFO writes
 ```
 
-## SNN inference architecture and memory
+## Previous fully connected model architecture and memory
 
 The SNN accelerator implements a two-layer fully connected spiking neural network (Input -> Hidden -> Output) and runs rate-coded inference over `NUM_STEPS` discrete timesteps (default `20`). Classification is performed by counting output neuron spikes across all timesteps and selecting the class with the highest spike count (`argmax`).
 

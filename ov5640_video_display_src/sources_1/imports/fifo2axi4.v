@@ -46,7 +46,7 @@ module fifo2axi4
   // Master Interface Write Data Ports
   output     [AXI_DATA_WIDTH-1:0]    m_axi_wdata      ,
   output     [AXI_DATA_WIDTH/8-1:0]  m_axi_wstrb      ,
-  output reg                         m_axi_wlast      ,
+  output                             m_axi_wlast      ,
   output reg                         m_axi_wvalid     ,
   input                              m_axi_wready     ,
   // Master Interface Write Response Ports
@@ -86,7 +86,13 @@ module fifo2axi4
 
   localparam DATA_SIZE = clogb2(AXI_DATA_WIDTH/8-1);
 
+<<<<<<< Updated upstream
   wire [8:0] wr_req_cnt_thresh;
+=======
+  localparam [8:0] BURST_BEATS = {1'b0, AXI_BURST_LEN[7:0]} + 9'd1;
+  localparam BURST_BYTES = BURST_BEATS * (AXI_DATA_WIDTH / 8);
+  reg rd_restart_pending;
+>>>>>>> Stashed changes
   wire [7:0] rd_req_cnt_thresh;
   (* mark_debug = "true" *) wire       wr_ddr3_req;
   wire       rd_ddr3_req;
@@ -113,7 +119,7 @@ module fifo2axi4
   assign m_axi_awregion= 4'b0000;
   assign m_axi_awlen   = AXI_BURST_LEN[7:0];
 
-  assign m_axi_wstrb   = 16'hffff;
+  assign m_axi_wstrb   = {(AXI_DATA_WIDTH/8){1'b1}};
   assign m_axi_wdata   = wr_fifo_rddata;
 
   assign m_axi_bready  = 1'b1;
@@ -128,6 +134,7 @@ module fifo2axi4
   assign m_axi_arregion= 4'b0000;
   assign m_axi_arlen   = AXI_BURST_LEN[7:0];
 
+<<<<<<< Updated upstream
   assign m_axi_rready  = ~rd_fifo_alfull;
 
   // Standard FIFO: fetch the first word before its AXI handshake, then
@@ -138,9 +145,25 @@ module fifo2axi4
   assign rd_fifo_wrdata = m_axi_rdata;
 
   assign wr_req_cnt_thresh = {1'b0, AXI_BURST_LEN[7:0]} + 9'd1;
+=======
+  // A display frame restart clears the FIFO. Finish any outstanding read
+  // without enqueueing its data, then restart at the first byte of the frame.
+  wire discard_read = rd_addr_clr || rd_restart_pending || rd_fifo_rst_busy;
+  assign m_axi_rready = (curr_state == S_RD_RESP) &&
+                        (discard_read || !rd_fifo_alfull);
+  assign rd_fifo_wrreq  = m_axi_rvalid && m_axi_rready && !discard_read;
+  assign rd_fifo_wrdata = m_axi_rdata;
+
+  // The standard FIFO updates dout after a pop. Hold that word on AXI
+  // until accepted, including when WREADY is low.
+  assign wr_fifo_rdreq = (curr_state == S_WR_DATA) &&
+                         !m_axi_wvalid && !wr_fifo_empty && !wr_fifo_rst_busy;
+  assign m_axi_wlast = m_axi_wvalid && (wr_data_cnt == m_axi_awlen);
+
+>>>>>>> Stashed changes
   assign rd_req_cnt_thresh = AXI_BURST_LEN[7:0];
-  assign wr_ddr3_req = (wr_fifo_rst_busy == 1'b0) && (wr_fifo_rd_cnt >= wr_req_cnt_thresh) ? 1'b1:1'b0;
-  assign rd_ddr3_req = (rd_fifo_rst_busy == 1'b0) && (rd_fifo_wr_cnt <= rd_req_cnt_thresh) ? 1'b1:1'b0;
+  assign wr_ddr3_req = !wr_fifo_rst_busy && (wr_fifo_rd_cnt >= BURST_BEATS);
+  assign rd_ddr3_req = !discard_read && (rd_fifo_wr_cnt <= rd_req_cnt_thresh);
 
   //m_axi_awaddr
   always@(posedge clk or posedge reset)
@@ -149,10 +172,9 @@ module fifo2axi4
       m_axi_awaddr <= WR_AXI_BYTE_ADDR_BEGIN;
     else if(wr_addr_clr)
       m_axi_awaddr <= WR_AXI_BYTE_ADDR_BEGIN;
-    else if(m_axi_awaddr >= WR_AXI_BYTE_ADDR_END)
-      m_axi_awaddr <= WR_AXI_BYTE_ADDR_BEGIN;
     else if((curr_state == S_WR_RESP) && m_axi_bready && m_axi_bvalid && (m_axi_bresp == 2'b00) && (m_axi_bid == AXI_ID))
-      m_axi_awaddr <= m_axi_awaddr + ((m_axi_awlen + 1'b1)*(AXI_DATA_WIDTH/8));
+      m_axi_awaddr <= (m_axi_awaddr + BURST_BYTES >= WR_AXI_BYTE_ADDR_END) ?
+                      WR_AXI_BYTE_ADDR_BEGIN : m_axi_awaddr + BURST_BYTES;
     else
       m_axi_awaddr <= m_axi_awaddr;
   end
@@ -170,18 +192,13 @@ module fifo2axi4
       m_axi_awvalid <= m_axi_awvalid;
   end
 
-  //m_axi_awvalid
-  always@(posedge clk or posedge reset)
-  begin
-    if(reset)
+  always @(posedge clk or posedge reset)
+    if (reset)
       m_axi_wvalid <= 1'b0;
-    else if((curr_state == S_WR_DATA) && m_axi_wready && m_axi_wvalid && m_axi_wlast)
-      m_axi_wvalid <= 1'b0;
-    else if(curr_state == S_WR_DATA)
+    else if (wr_fifo_rdreq)
       m_axi_wvalid <= 1'b1;
-    else
-      m_axi_wvalid <= m_axi_wvalid;
-  end
+    else if (m_axi_wvalid && m_axi_wready)
+      m_axi_wvalid <= 1'b0;
 
   //wr_data_cnt
   always@(posedge clk or posedge reset)
@@ -196,35 +213,25 @@ module fifo2axi4
       wr_data_cnt <= wr_data_cnt;
   end
 
-  //m_axi_wlast
-  always@(posedge clk or posedge reset)
-  begin
-    if(reset)
-      m_axi_wlast <= 1'b0;
-    else if(curr_state == S_WR_DATA && m_axi_wready && m_axi_wvalid && m_axi_wlast)
-      m_axi_wlast <= 1'b0;
-    else if(curr_state == S_WR_DATA && m_axi_awlen == 8'd0)
-      m_axi_wlast <= 1'b1;
-    else if(curr_state == S_WR_DATA && m_axi_wready && m_axi_wvalid && (wr_data_cnt == m_axi_awlen -1'b1))
-      m_axi_wlast <= 1'b1;
-    else
-      m_axi_wlast <= m_axi_wlast;
-  end
+  // Keep ARADDR stable while ARVALID is waiting for ARREADY.
+  wire read_in_flight = (curr_state == S_RD_ADDR) || (curr_state == S_RD_RESP);
+  always @(posedge clk or posedge reset)
+    if (reset)
+      rd_restart_pending <= 1'b0;
+    else if (!read_in_flight)
+      rd_restart_pending <= 1'b0;
+    else if (rd_addr_clr)
+      rd_restart_pending <= 1'b1;
 
-  //m_axi_araddr
-  always@(posedge clk or posedge reset)
-  begin
-    if(reset)
+  always @(posedge clk or posedge reset)
+    if (reset)
       m_axi_araddr <= RD_AXI_BYTE_ADDR_BEGIN;
-    else if(rd_addr_clr)
+    else if (!read_in_flight && (rd_addr_clr || rd_restart_pending))
       m_axi_araddr <= RD_AXI_BYTE_ADDR_BEGIN;
-    else if(m_axi_araddr >= RD_AXI_BYTE_ADDR_END)
-      m_axi_araddr <= RD_AXI_BYTE_ADDR_BEGIN;
-    else if((curr_state == S_RD_RESP) && m_axi_rready && m_axi_rvalid && m_axi_rlast && (m_axi_rresp == 2'b00) && (m_axi_rid == AXI_ID))
-      m_axi_araddr <= m_axi_araddr + ((m_axi_arlen + 1'b1)*(AXI_DATA_WIDTH/8));
-    else
-      m_axi_araddr <= m_axi_araddr;
-  end
+    else if (m_axi_rready && m_axi_rvalid && m_axi_rlast &&
+             m_axi_rresp == 2'b00 && m_axi_rid == AXI_ID)
+      m_axi_araddr <= (m_axi_araddr + BURST_BYTES >= RD_AXI_BYTE_ADDR_END) ?
+                      RD_AXI_BYTE_ADDR_BEGIN : m_axi_araddr + BURST_BYTES;
 
   //m_axi_arvalid
   always@(posedge clk or posedge reset)

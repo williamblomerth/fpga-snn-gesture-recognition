@@ -77,4 +77,7 @@ set_property IOSTANDARD LVCMOS33 [get_ports {camera_data[0]}]
 set_property PACKAGE_PIN V22 [get_ports TFT_clk]
 set_property IOSTANDARD LVCMOS33 [get_ports TFT_clk]
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets camera_pclk_IBUF]
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes

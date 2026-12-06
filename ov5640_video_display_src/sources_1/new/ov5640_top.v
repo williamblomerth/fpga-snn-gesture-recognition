@@ -69,7 +69,6 @@ module ov5640_top(
 
     parameter IMAGE_WIDTH  = 800;
     parameter IMAGE_HEIGHT = 480;
-    parameter GESTURE_ENCODER_METHOD = 3;
 
     parameter DDR_BASE_ADDR = 32'h1800000;
 
@@ -239,10 +238,13 @@ module ov5640_top(
     wire [11:0] display_x, display_y;
     wire [15:0] display_pixel_with_label;
 
+<<<<<<< Updated upstream
     gesture_pipeline #(
+=======
+    gesture_csnn4_pipeline #(
+>>>>>>> Stashed changes
         .IMAGE_WIDTH(IMAGE_WIDTH),
-        .IMAGE_HEIGHT(IMAGE_HEIGHT),
-        .ENCODER_METHOD(GESTURE_ENCODER_METHOD)
+        .IMAGE_HEIGHT(IMAGE_HEIGHT)
     ) gesture_recognition (
         .pclk(pclk_bufg_o),
         .clk_50mhz(loc_clk50m),
@@ -292,11 +294,18 @@ module ov5640_top(
     assign rdfifo_rden = disp_data_req;
     assign disp_data   = rdfifo_dout;
 
+    // The frame occupies an aligned byte range with an exclusive end.
     fifo_axi4_adapter #(
     .FIFO_DW                (16                   ),
+<<<<<<< Updated upstream
     .WR_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR         ),
     .WR_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
     .RD_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR         ),
+=======
+    .WR_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR        ),
+    .WR_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
+    .RD_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR        ),
+>>>>>>> Stashed changes
     .RD_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
 
     .AXI_DATA_WIDTH         (64                   ),
