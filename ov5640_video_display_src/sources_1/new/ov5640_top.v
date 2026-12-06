@@ -238,11 +238,7 @@ module ov5640_top(
     wire [11:0] display_x, display_y;
     wire [15:0] display_pixel_with_label;
 
-<<<<<<< Updated upstream
-    gesture_pipeline #(
-=======
     gesture_csnn4_pipeline #(
->>>>>>> Stashed changes
         .IMAGE_WIDTH(IMAGE_WIDTH),
         .IMAGE_HEIGHT(IMAGE_HEIGHT)
     ) gesture_recognition (
@@ -297,15 +293,9 @@ module ov5640_top(
     // The frame occupies an aligned byte range with an exclusive end.
     fifo_axi4_adapter #(
     .FIFO_DW                (16                   ),
-<<<<<<< Updated upstream
-    .WR_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR         ),
-    .WR_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
-    .RD_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR         ),
-=======
     .WR_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR        ),
     .WR_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
     .RD_AXI_BYTE_ADDR_BEGIN (DDR_BASE_ADDR        ),
->>>>>>> Stashed changes
     .RD_AXI_BYTE_ADDR_END   (DDR_BASE_ADDR + IMAGE_WIDTH*IMAGE_HEIGHT*2),
 
     .AXI_DATA_WIDTH         (64                   ),
@@ -481,4 +471,3 @@ module ov5640_top(
     );
 
     endmodule
-

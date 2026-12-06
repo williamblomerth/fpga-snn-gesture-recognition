@@ -86,13 +86,9 @@ module fifo2axi4
 
   localparam DATA_SIZE = clogb2(AXI_DATA_WIDTH/8-1);
 
-<<<<<<< Updated upstream
-  wire [8:0] wr_req_cnt_thresh;
-=======
   localparam [8:0] BURST_BEATS = {1'b0, AXI_BURST_LEN[7:0]} + 9'd1;
   localparam BURST_BYTES = BURST_BEATS * (AXI_DATA_WIDTH / 8);
   reg rd_restart_pending;
->>>>>>> Stashed changes
   wire [7:0] rd_req_cnt_thresh;
   (* mark_debug = "true" *) wire       wr_ddr3_req;
   wire       rd_ddr3_req;
@@ -134,18 +130,6 @@ module fifo2axi4
   assign m_axi_arregion= 4'b0000;
   assign m_axi_arlen   = AXI_BURST_LEN[7:0];
 
-<<<<<<< Updated upstream
-  assign m_axi_rready  = ~rd_fifo_alfull;
-
-  // Standard FIFO: fetch the first word before its AXI handshake, then
-  // fetch the next word only when the current word is accepted.
-  assign wr_fifo_rdreq  = (curr_state == S_WR_DATA) &&
-                          (!m_axi_wvalid || (m_axi_wready && !m_axi_wlast));
-  assign rd_fifo_wrreq  = m_axi_rvalid && m_axi_rready;
-  assign rd_fifo_wrdata = m_axi_rdata;
-
-  assign wr_req_cnt_thresh = {1'b0, AXI_BURST_LEN[7:0]} + 9'd1;
-=======
   // A display frame restart clears the FIFO. Finish any outstanding read
   // without enqueueing its data, then restart at the first byte of the frame.
   wire discard_read = rd_addr_clr || rd_restart_pending || rd_fifo_rst_busy;
@@ -160,7 +144,6 @@ module fifo2axi4
                          !m_axi_wvalid && !wr_fifo_empty && !wr_fifo_rst_busy;
   assign m_axi_wlast = m_axi_wvalid && (wr_data_cnt == m_axi_awlen);
 
->>>>>>> Stashed changes
   assign rd_req_cnt_thresh = AXI_BURST_LEN[7:0];
   assign wr_ddr3_req = !wr_fifo_rst_busy && (wr_fifo_rd_cnt >= BURST_BEATS);
   assign rd_ddr3_req = !discard_read && (rd_fifo_wr_cnt <= rd_req_cnt_thresh);

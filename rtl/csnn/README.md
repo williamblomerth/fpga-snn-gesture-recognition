@@ -60,7 +60,7 @@ Expected result: `Correct: 1047 / 1488`.
 | File | Purpose |
 | --- | --- |
 | `ov5640_top.v` | Board top that connects the camera, CSNN and display overlay |
-| `gesture_csnn4_pipeline.sv` | `gesture_pipeline` without the encoder |
+| `gesture_csnn4_pipeline.sv` | Samples camera frames and publishes classifications to the display overlay |
 | `gesture_csnn4_top.sv` | the SNN core |
 | `mem/csnn4_*.mem` | weights |
 | `build_board_csnn4.tcl` | full design to bitstream |

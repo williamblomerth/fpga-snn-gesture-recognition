@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-// Copy of gesture_pipeline_tb.sv: a real frame (frame.mem), checked against frame32.mem and frame_class.mem.
+// Checks frame sampling and the displayed result against frame32.mem and frame_class.mem.
 module gesture_csnn4_pipeline_tb;
     logic pclk = 0, clk = 0, reset = 1;
     logic frame_active = 0, pixel_valid = 0;

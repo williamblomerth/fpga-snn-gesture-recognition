@@ -9,8 +9,7 @@ file mkdir $out/sources
 file copy $src/sources_1/bd $src/sources_1/ip $out/sources
 
 create_project csnn4_board $out/project -part xc7z020clg484-2
-set video_sources [glob $src/sources_1/new/*.v $src/sources_1/imports/*.v]
-add_files [lsearch -all -inline -not -glob $video_sources */uart_*.v]
+add_files [glob $src/sources_1/new/*.v $src/sources_1/imports/*.v]
 add_files [list rtl/csnn/gesture_csnn4_pipeline.sv rtl/csnn/gesture_csnn4_top.sv rtl/snn_core/src/lif_neuron.sv]
 add_files [glob rtl/csnn/mem/csnn4_*.mem]
 add_files [glob $out/sources/ip/*/*.xci]

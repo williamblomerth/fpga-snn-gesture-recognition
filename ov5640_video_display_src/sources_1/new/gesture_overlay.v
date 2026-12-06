@@ -42,11 +42,7 @@ module gesture_overlay (
             if (toggle_sync[2] != seen_toggle) begin
                 seen_toggle <= toggle_sync[2];
                 pending_class <= class_sync;
-<<<<<<< Updated upstream
-                pending_valid <= (class_sync < 3);
-=======
                 pending_valid <= 1'b1;
->>>>>>> Stashed changes
             end
             if (frame_begin) begin
                 display_class <= pending_class;
@@ -61,10 +57,7 @@ module gesture_overlay (
             2'd0: label_text = "PAPER   ";
             2'd1: label_text = "ROCK    ";
             2'd2: label_text = "SCISSORS";
-<<<<<<< Updated upstream
-=======
             2'd3: label_text = "NO HAND ";
->>>>>>> Stashed changes
             default: label_text = "        ";
         endcase
     end
@@ -79,18 +72,12 @@ module gesture_overlay (
         case (character)
             "A": glyph = 35'b01110_10001_10001_11111_10001_10001_10001;
             "C": glyph = 35'b01110_10001_10000_10000_10000_10001_01110;
-<<<<<<< Updated upstream
-            "E": glyph = 35'b11111_10000_10000_11110_10000_10000_11111;
-            "I": glyph = 35'b01110_00100_00100_00100_00100_00100_01110;
-            "K": glyph = 35'b10001_10010_10100_11000_10100_10010_10001;
-=======
             "D": glyph = 35'b11110_10001_10001_10001_10001_10001_11110;
             "E": glyph = 35'b11111_10000_10000_11110_10000_10000_11111;
             "H": glyph = 35'b10001_10001_10001_11111_10001_10001_10001;
             "I": glyph = 35'b01110_00100_00100_00100_00100_00100_01110;
             "K": glyph = 35'b10001_10010_10100_11000_10100_10010_10001;
             "N": glyph = 35'b10001_11001_10101_10011_10001_10001_10001;
->>>>>>> Stashed changes
             "O": glyph = 35'b01110_10001_10001_10001_10001_10001_01110;
             "P": glyph = 35'b11110_10001_10001_11110_10000_10000_10000;
             "R": glyph = 35'b11110_10001_10001_11110_10100_10010_10001;
