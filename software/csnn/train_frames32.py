@@ -1,4 +1,4 @@
-"""Copy of train_frames.py for the 32 x 32 network (model.py, 4 classes). From the repo root:
+"""Trains the network on the board (model.py) on frames from frames.py. From the repo root:
     python software/csnn/train_frames32.py --bn --epochs 300 --name my_run --device cuda
 Output: outputs/csnn/<name>/
 """

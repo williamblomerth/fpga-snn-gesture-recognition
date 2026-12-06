@@ -1,7 +1,5 @@
 `timescale 1ns / 1ps
 
-// Copy of gesture_csnn_top.sv: 4 classes, 24-bit layer 1 weights (batch norm folded in), csnn4_*.mem.
-//
 // Convolutional SNN (the snnTorch tutorial 6 network) on a 32 x 32 gray image.
 //
 //   once per image

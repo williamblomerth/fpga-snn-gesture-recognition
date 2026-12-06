@@ -1,4 +1,4 @@
-"""Copy of export_csnn.py: batch norm folded in, 24-bit layer 1 weights, 4 classes. From the repo root:
+"""best.pt -> rtl/csnn/mem/csnn4_*.mem (Q4.12, batch norm folded in). From the repo root:
     python software/csnn/export_csnn4.py outputs/csnn/frames32_pixels_bn_e300/best.pt
 """
 import sys

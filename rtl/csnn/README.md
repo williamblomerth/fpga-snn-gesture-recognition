@@ -64,9 +64,7 @@ Expected result: `Correct: 1047 / 1488`.
 | `gesture_csnn4_top.sv` | the SNN core |
 | `mem/csnn4_*.mem` | weights |
 | `build_board_csnn4.tcl` | full design to bitstream |
-| `build_csnn4.tcl` | SNN pipeline alone: quick utilization and timing |
 | `sim/` | testbenches and the three scripts above |
-| `gesture_csnn_*`, `csnn_*.mem` | older 3-class version, unused |
 
 ## Retrain
 

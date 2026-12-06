@@ -1,5 +1,5 @@
 """Camera-like 800 x 480 frames: a hand pasted on a random background; "nothing" = background only.
-camera32() samples a frame to 32 x 32 gray like the FPGA; camera200() averages it to 200 x 120.
+camera32() samples a frame to 32 x 32 gray like the FPGA.
 """
 from pathlib import Path
 
@@ -69,16 +69,11 @@ def camera32(img):                           # the 32 x 32 gray image gesture_pi
     return gray(np.asarray(img).astype(int)[7::15, 12::25]).astype(np.uint8)
 
 
-def camera200(img):                          # 200 x 120: the average of every 4 x 4 block of the gray frame
-    return (gray(np.asarray(img).astype(int)).reshape(H // 4, 4, W // 4, 4).sum((1, 3)) >> 4).astype(np.uint8)
-
-
-def save(job):                               # one frame as .jpg and its two camera images as .png
+def save(job):                               # one frame as .jpg and its camera image as .png
     path, name, seed = job
     photo = Image.open(path).convert("RGB") if path else None
     img = frame(photo, cut(photo) if photo else None, np.random.default_rng(seed))
-    for folder, picture, ending in (("frames", img, ".jpg"), ("frames32", Image.fromarray(camera32(img)), ".png"),
-                                    ("frames200", Image.fromarray(camera200(img)), ".png")):
+    for folder, picture, ending in (("frames", img, ".jpg"), ("frames32", Image.fromarray(camera32(img)), ".png")):
         out = Path("data/processed", folder, name + ending)
         out.parent.mkdir(parents=True, exist_ok=True)
         picture.save(out)
@@ -90,7 +85,7 @@ if __name__ == "__main__":                   # write the frames to data/processe
     paths = sorted(Path("data/raw/tensorflow_rps/rps").glob("*/*.png"))
     hand = lambda path: path.name.rsplit("-", 1)[0]
     held = {max(hand(q) for q in paths if q.parent == d) for d in {q.parent for q in paths}}
-    sets = {"train": ([q for q in paths if hand(q) not in held], 101),                 # train_frames.py, epoch 1
+    sets = {"train": ([q for q in paths if hand(q) not in held], 101),                 # train_frames32.py, epoch 1
             "val": ([q for q in paths if hand(q) in held], 1),                         # its validation frames
             "test": (sorted(Path("data/raw/rps-test-set").glob("*/*.png")) * 3, 2)}    # its test frames
     jobs = []

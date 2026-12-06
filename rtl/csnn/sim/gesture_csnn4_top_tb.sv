@@ -19,7 +19,7 @@
 // 
 //////////////////////////////////////////////////////////////////////////////////
 
-// Copy of gesture_csnn_top_tb.sv: 4 classes; csnn4_image_<n>.mem is a frame of class n.
+// Copy of rtl/snn_core/sim/gesture_snn_top_tb.sv for the conv SNN core; csnn4_image_<n>.mem is a frame of class n.
 module tb_gesture_csnn4_top;
     parameter int IMAGES = 4;
 
