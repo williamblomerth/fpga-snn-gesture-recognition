@@ -40,7 +40,7 @@ INPUT_DIR = (
     PROJECT_ROOT
     / "data"
     / "spikes"
-    / "tensorflow_rps"
+    / "rps-test-set"
 )
 
 OUTPUT_DIR = (
@@ -48,6 +48,7 @@ OUTPUT_DIR = (
     / "outputs"
     / "spike_encoding"
     / "spike_trains"
+    / "rps-test-set"
 )
 
 # None = process all encoding methods

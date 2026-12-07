@@ -1,5 +1,0 @@
-[deterministic_random] Epoch 1/5 train loss=1.1010 acc=33.4% val loss=1.0986 acc=33.3% densities(in/hid/out)=0.833/0.313/0.008 time=4.4s
-[deterministic_random] Epoch 2/5 train loss=1.0986 acc=33.4% val loss=1.0986 acc=33.3% densities(in/hid/out)=0.833/0.343/0.000 time=6.2s
-[deterministic_random] Epoch 3/5 train loss=1.0942 acc=33.3% val loss=1.0939 acc=33.3% densities(in/hid/out)=0.833/0.378/0.018 time=4.4s
-[deterministic_random] Epoch 4/5 train loss=1.0911 acc=33.3% val loss=1.0833 acc=33.3% densities(in/hid/out)=0.833/0.439/0.024 time=4.4s
-[deterministic_random] Epoch 5/5 train loss=1.0761 acc=34.0% val loss=1.0602 acc=33.3% densities(in/hid/out)=0.833/0.484/0.041 time=4.5s

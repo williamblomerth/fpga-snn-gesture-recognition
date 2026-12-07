@@ -246,6 +246,387 @@ def predict(
     )
 
 
+def get_true_label(path, classes):
+    """Infer the ground-truth label from the parent directory."""
+
+    class_lookup = {
+        name.lower(): name
+        for name in classes
+    }
+
+    return class_lookup.get(
+        path.parent.name.lower()
+    )
+
+
+def percentage(numerator, denominator):
+    """Calculate a percentage safely."""
+
+    if denominator == 0:
+        return 0.0
+
+    return 100.0 * numerator / denominator
+
+
+class AccuracyTracker:
+    """Track classification accuracy and confusion statistics."""
+
+    def __init__(self, classes):
+
+        self.classes = classes
+
+        self.total = 0
+        self.correct = 0
+        self.incorrect = 0
+        self.ambiguous = 0
+        self.silent = 0
+        self.skipped = 0
+        self.unlabeled = 0
+
+        # Standard argmax accuracy.
+        # Matches the training script and FPGA tie handling.
+        self.argmax_correct = 0
+
+        self.class_total = {
+            name: 0
+            for name in classes
+        }
+
+        self.class_correct = {
+            name: 0
+            for name in classes
+        }
+
+        self.class_argmax_correct = {
+            name: 0
+            for name in classes
+        }
+
+        self.class_ambiguous = {
+            name: 0
+            for name in classes
+        }
+
+        self.class_silent = {
+            name: 0
+            for name in classes
+        }
+
+        # Confusion matrix including rejected predictions.
+        self.confusion = {
+            actual: {
+                predicted: 0
+                for predicted in classes
+            }
+            for actual in classes
+        }
+
+        # Standard argmax confusion matrix.
+        self.argmax_confusion = {
+            actual: {
+                predicted: 0
+                for predicted in classes
+            }
+            for actual in classes
+        }
+
+    def update(self, true_label, predicted_label, counts):
+        """Update statistics for one inference result."""
+
+        if true_label is None:
+
+            self.unlabeled += 1
+            return
+
+        self.total += 1
+        self.class_total[true_label] += 1
+
+        # -----------------------------------------------------
+        # Standard argmax classification
+        # -----------------------------------------------------
+
+        argmax_index = int(
+            torch.tensor(counts).argmax().item()
+        )
+
+        argmax_label = self.classes[argmax_index]
+
+        self.argmax_confusion[
+            true_label
+        ][argmax_label] += 1
+
+        if argmax_label == true_label:
+
+            self.argmax_correct += 1
+
+            self.class_argmax_correct[
+                true_label
+            ] += 1
+
+        # -----------------------------------------------------
+        # Classification with ambiguity rejection
+        # -----------------------------------------------------
+
+        if predicted_label == "AMBIGUOUS (tie)":
+
+            self.ambiguous += 1
+            self.class_ambiguous[true_label] += 1
+
+        elif predicted_label == "NO DECISION (silent)":
+
+            self.silent += 1
+            self.class_silent[true_label] += 1
+
+        else:
+
+            self.confusion[
+                true_label
+            ][predicted_label] += 1
+
+            if predicted_label == true_label:
+
+                self.correct += 1
+                self.class_correct[true_label] += 1
+
+            else:
+
+                self.incorrect += 1
+
+    def print_summary(self):
+        """Print overall and per-class classification results."""
+
+        print("\n" + "=" * 80)
+        print("INFERENCE ACCURACY SUMMARY")
+        print("=" * 80)
+
+        print(f"Total labeled images:      {self.total}")
+        print(f"Correct predictions:       {self.correct}")
+        print(f"Incorrect predictions:     {self.incorrect}")
+        print(f"Ambiguous predictions:     {self.ambiguous}")
+        print(f"Silent predictions:        {self.silent}")
+        print(f"Unlabeled images:          {self.unlabeled}")
+        print(f"Skipped images:            {self.skipped}")
+
+        if self.total == 0:
+
+            print(
+                "\nAccuracy unavailable: "
+                "no labeled images were evaluated."
+            )
+
+            print("=" * 80)
+            return
+
+        # -----------------------------------------------------
+        # Overall accuracy
+        # -----------------------------------------------------
+
+        strict_accuracy = percentage(
+            self.correct,
+            self.total,
+        )
+
+        argmax_accuracy = percentage(
+            self.argmax_correct,
+            self.total,
+        )
+
+        decided = (
+            self.total
+            - self.ambiguous
+            - self.silent
+        )
+
+        decided_accuracy = percentage(
+            self.correct,
+            decided,
+        )
+
+        ambiguity_rate = percentage(
+            self.ambiguous,
+            self.total,
+        )
+
+        silent_rate = percentage(
+            self.silent,
+            self.total,
+        )
+
+        coverage = percentage(
+            decided,
+            self.total,
+        )
+
+        print("\nOVERALL PERFORMANCE")
+        print("-" * 80)
+
+        print(
+            f"Strict accuracy:           "
+            f"{strict_accuracy:.2f}% "
+            f"({self.correct}/{self.total})"
+        )
+
+        print(
+            f"Standard argmax accuracy:  "
+            f"{argmax_accuracy:.2f}% "
+            f"({self.argmax_correct}/{self.total})"
+        )
+
+        if decided > 0:
+
+            print(
+                f"Accuracy excluding ties "
+                f"and silence: "
+                f"{decided_accuracy:.2f}% "
+                f"({self.correct}/{decided})"
+            )
+
+        else:
+
+            print(
+                "Accuracy excluding ties "
+                "and silence: N/A"
+            )
+
+        print(
+            f"Ambiguity rate:            "
+            f"{ambiguity_rate:.2f}%"
+        )
+
+        print(
+            f"Silent rate:               "
+            f"{silent_rate:.2f}%"
+        )
+
+        print(
+            f"Decision coverage:         "
+            f"{coverage:.2f}%"
+        )
+
+        # -----------------------------------------------------
+        # Per-class accuracy
+        # -----------------------------------------------------
+
+        print("\nPER-CLASS ACCURACY")
+        print("-" * 80)
+
+        print(
+            f"{'Class':<12}"
+            f"{'Total':>8}"
+            f"{'Correct':>10}"
+            f"{'Ties':>8}"
+            f"{'Silent':>8}"
+            f"{'Strict Acc.':>14}"
+            f"{'Argmax Acc.':>14}"
+        )
+
+        for name in self.classes:
+
+            total = self.class_total[name]
+            correct = self.class_correct[name]
+
+            strict = percentage(
+                correct,
+                total,
+            )
+
+            argmax = percentage(
+                self.class_argmax_correct[name],
+                total,
+            )
+
+            strict_text = (
+                f"{strict:.2f}%"
+                if total > 0
+                else "N/A"
+            )
+
+            argmax_text = (
+                f"{argmax:.2f}%"
+                if total > 0
+                else "N/A"
+            )
+
+            print(
+                f"{name:<12}"
+                f"{total:>8}"
+                f"{correct:>10}"
+                f"{self.class_ambiguous[name]:>8}"
+                f"{self.class_silent[name]:>8}"
+                f"{strict_text:>14}"
+                f"{argmax_text:>14}"
+            )
+
+        # -----------------------------------------------------
+        # Confusion matrix with ambiguity rejection
+        # -----------------------------------------------------
+
+        print("\nCONFUSION MATRIX")
+        print("Rows = actual class, columns = predicted class")
+        print("-" * 80)
+
+        header = f"{'Actual':<15}"
+
+        for name in self.classes:
+
+            header += f"{name:>12}"
+
+        header += f"{'Tie':>12}"
+        header += f"{'Silent':>12}"
+
+        print(header)
+
+        for actual in self.classes:
+
+            row = f"{actual:<15}"
+
+            for predicted in self.classes:
+
+                row += (
+                    f"{self.confusion[actual][predicted]:>12}"
+                )
+
+            row += (
+                f"{self.class_ambiguous[actual]:>12}"
+            )
+
+            row += (
+                f"{self.class_silent[actual]:>12}"
+            )
+
+            print(row)
+
+        # -----------------------------------------------------
+        # Standard argmax confusion matrix
+        # -----------------------------------------------------
+
+        print("\nSTANDARD ARGMAX CONFUSION MATRIX")
+        print("Matches training and FPGA classification rules")
+        print("-" * 80)
+
+        header = f"{'Actual':<15}"
+
+        for name in self.classes:
+
+            header += f"{name:>12}"
+
+        print(header)
+
+        for actual in self.classes:
+
+            row = f"{actual:<15}"
+
+            for predicted in self.classes:
+
+                row += (
+                    f"{self.argmax_confusion[actual][predicted]:>12}"
+                )
+
+            print(row)
+
+        print("=" * 80)
+
+
 def main():
 
     # ---------------------------------------------------------
@@ -351,7 +732,7 @@ def main():
             f"inference={infer_ms:.1f}ms"
         )
 
-        return label
+        return label, counts
 
     # ---------------------------------------------------------
     # Single image
@@ -387,22 +768,40 @@ def main():
                 "No supported images found in folder."
             )
 
+        tracker = AccuracyTracker(classes)
+
         for path in paths:
 
             try:
 
                 with Image.open(path) as image:
 
-                    run_one(
+                    label, counts = run_one(
                         image,
                         str(path),
                     )
 
+                true_label = get_true_label(
+                    path,
+                    classes,
+                )
+
+                tracker.update(
+                    true_label,
+                    label,
+                    counts,
+                )
+
             except (OSError, ValueError) as error:
+
+                tracker.skipped += 1
 
                 print(
                     f"SKIP {path}: {error}"
                 )
+
+        # Print accuracy after all images have been evaluated.
+        tracker.print_summary()
 
     # ---------------------------------------------------------
     # Live webcam

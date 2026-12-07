@@ -30,7 +30,11 @@ MILESTONES = (50, 60, 70, 80, 90, 100)
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
 
-    parser.add_argument("--data-root", default="data/processed")
+    parser.add_argument(
+        "--data-root",
+        default="data/processed/tensorflow_rps",
+    )
+
     parser.add_argument("--validation-root", default=None)
     parser.add_argument("--test-root", default=None)
 
@@ -44,7 +48,7 @@ def parse_args():
     )
 
     parser.add_argument("--epochs", type=int, default=100)
-    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--num-steps", type=int, default=20)
     parser.add_argument("--num-workers", type=int, default=0)
 
@@ -332,25 +336,30 @@ def train_one(method, args, data, device):
     criterion = SF.ce_rate_loss()
 
     # Create a unique directory for this experiment.
+    # Include encoding method, epochs, batch size,
+    # timesteps, learning rate, and seed.
     root = Path(args.output_dir)
 
-    run_dir = root / (
-        f"{method}_T{args.num_steps}_seed{args.seed}"
+    run_name = (
+        f"{method}"
+        f"_E{args.epochs}"
+        f"_B{args.batch_size}"
+        f"_T{args.num_steps}"
+        f"_LR{args.lr}"
+        f"_seed{args.seed}"
     )
 
+    run_dir = root / run_name
+
+    # Prevent overwriting previous experiments.
     if run_dir.exists():
 
         index = 2
 
-        while (
-            root
-            / f"{method}_T{args.num_steps}_seed{args.seed}_run{index}"
-        ).exists():
+        while (root / f"{run_name}_run{index}").exists():
             index += 1
 
-        run_dir = root / (
-            f"{method}_T{args.num_steps}_seed{args.seed}_run{index}"
-        )
+        run_dir = root / f"{run_name}_run{index}"
 
     checkpoint_dir = run_dir / "checkpoints"
     checkpoint_dir.mkdir(parents=True)

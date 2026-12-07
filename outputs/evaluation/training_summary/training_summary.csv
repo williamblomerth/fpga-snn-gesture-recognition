@@ -1,0 +1,19 @@
+Experiment,Best Validation (%),RPS Test Inference (%),TensorFlow RPS Inference (%)
+Bernoulli (30),61.7,48.39,59.61
+Bernoulli (100),61.7,48.39,59.61
+Bernoulli (1000),97.4,67.2,92.5
+Deterministic Even (30),81.7,50.54,76.42
+Deterministic Even (100),97.0,71.51,92.81
+Deterministic Even (1000),99.6,72.58,95.85
+Deterministic Early (30),33.3,33.33,33.33
+Deterministic Early (100),33.3,33.33,33.33
+Deterministic Early (1000),63.3,56.18,61.89
+Deterministic Late (30),95.4,57.8,90.08
+Deterministic Late (100),97.0,68.55,92.63
+Deterministic Late (1000),99.2,72.85,95.89
+Deterministic Random (30),69.0,47.31,65.77
+Deterministic Random (100),77.6,55.65,75.52
+Deterministic Random (1000),99.4,69.09,94.85
+Deterministic Phase (30),97.2,65.32,93.53
+Deterministic Phase (100),99.6,57.8,94.02
+Deterministic Phase (1000),99.8,60.48,94.5

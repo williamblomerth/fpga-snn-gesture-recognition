@@ -1,5 +1,0 @@
-[deterministic_phase] Epoch 1/5 train loss=1.0917 acc=41.7% val loss=1.0854 acc=47.6% densities(in/hid/out)=0.833/0.332/0.027 time=1.7s
-[deterministic_phase] Epoch 2/5 train loss=1.0668 acc=55.6% val loss=1.0326 acc=62.5% densities(in/hid/out)=0.833/0.413/0.101 time=1.7s
-[deterministic_phase] Epoch 3/5 train loss=1.0118 acc=73.1% val loss=0.9616 acc=83.3% densities(in/hid/out)=0.833/0.416/0.172 time=1.7s
-[deterministic_phase] Epoch 4/5 train loss=0.9331 acc=78.0% val loss=0.8497 acc=81.7% densities(in/hid/out)=0.833/0.441/0.319 time=1.7s
-[deterministic_phase] Epoch 5/5 train loss=0.8257 acc=84.5% val loss=0.7811 acc=87.7% densities(in/hid/out)=0.833/0.453/0.357 time=1.6s
