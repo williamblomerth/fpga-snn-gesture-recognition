@@ -84,13 +84,13 @@ def main():
     parser.add_argument(
         "--ckpt",
         type=Path,
-        default=Path("./software/models/deterministic_phase/best.pt"),
+        default=Path("./software/models/deterministic_even_E1000/best.pt"),
         help="Path to trained PyTorch checkpoint (best.pt)",
     )
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=Path("./data/spike_trains/deterministic_phase/spike_trains.txt"),
+        default=Path("./data/spike_trains/rps-test-set/deterministic_even/spike_trains.txt"),
         help="Path to spike_trains.txt manifest used by accuracy_tb.sv",
     )
     parser.add_argument(
@@ -108,19 +108,19 @@ def main():
     parser.add_argument(
         "--out-csv",
         type=Path,
-        default=Path("./data/spike_trains/deterministic_phase/pytorch_accuracy_results.csv"),
+        default=Path("./data/spike_trains/rps-test-set/deterministic_even/pytorch_accuracy_results.csv"),
         help="Output CSV path for PyTorch inference results",
     )
     parser.add_argument(
         "--rtl-csv",
         type=Path,
-        default=Path("./data/spike_trains/deterministic_phase/accuracy_results.csv"),
+        default=Path("./data/spike_trains/rps-test-set/deterministic_even/accuracy_results.csv"),
         help="Optional RTL CSV from accuracy_tb.sv for direct parity comparison",
     )
     parser.add_argument(
         "--report",
         type=Path,
-        default=Path("./data/spike_trains/deterministic_phase/pytorch_accuracy_report.txt"),
+        default=Path("./data/spike_trains/rps-test-set/deterministic_even/pytorch_accuracy_report.txt"),
         help="Path to save the inference report",
     )
     args = parser.parse_args()

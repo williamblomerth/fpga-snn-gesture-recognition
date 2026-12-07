@@ -4,7 +4,7 @@ implementation. You'll get one .mem file per network layer."""
 import os
 import torch
 
-MODEL_PATH = './software/models/deterministic_phase/best.pt'
+MODEL_PATH = './software/models/deterministic_even_E1000/best.pt'
 OUTPUT_DIR = './rtl/snn_core/mem/'
 
 # Fixed-point format (e.g., Q4.12 -> 16-bit signed: 1 sign, 3 integer, 12 fractional)

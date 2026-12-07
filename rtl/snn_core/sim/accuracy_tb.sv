@@ -26,12 +26,12 @@ module accuracy_tb;
     localparam string B2_MEM_FILE   = "fc2_bias.mem";
 
     // Output CSV path (defaults to Vivado's xsim run directory; use an absolute path to place elsewhere)
-    localparam string CSV_OUT_FILE  = "/home/will/Documents/Boston-University/ec551/project_repo/fpga-snn-gesture-recognition/data/spike_trains/deterministic_phase/accuracy_results.csv";
+    localparam string CSV_OUT_FILE  = "/home/will/Documents/Boston-University/ec551/project_repo/fpga-snn-gesture-recognition/data/spike_trains/rps-test-set/deterministic_even/accuracy_results.csv";
 
     // Set USE_MANIFEST = 1 to read .mem filenames (one per line) from MANIFEST_FILE.
     // Set USE_MANIFEST = 0 to use the inline test_files list in load_file_list().
     localparam bit    USE_MANIFEST  = 1'b1;
-    localparam string MANIFEST_FILE = "/home/will/Documents/Boston-University/ec551/project_repo/fpga-snn-gesture-recognition/data/spike_trains/deterministic_phase/spike_trains.txt";
+    localparam string MANIFEST_FILE = "/home/will/Documents/Boston-University/ec551/project_repo/fpga-snn-gesture-recognition/data/spike_trains/rps-test-set/deterministic_even/spike_trains.txt";
 
     localparam int    CLK_PERIOD    = 10;   // 100 MHz
     localparam int    TIMEOUT_CYC   = 5_000_000;

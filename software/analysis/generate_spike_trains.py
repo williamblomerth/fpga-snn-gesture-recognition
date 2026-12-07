@@ -1,5 +1,5 @@
 """Generate spike_trains.txt manifest from class-organized .mem subdirectories."""
-"""python3 -m software.analysis.generate_spike_trains ./data/spike_trains/deterministic_phase/ -n 60"""
+"""python3 -m software.analysis.generate_spike_trains -data-dir ./data/spike_trains/rps-test-set/deterministic_even/ -n 60"""
 
 import argparse
 import os
@@ -120,8 +120,9 @@ def compute_target_counts(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "data_dir",
+        "-data-dir",
         type=Path,
+        default=Path("./data/spike_trains/rps-test-set/deterministic_even"),
         help="Root directory containing class subfolders of .mem spike files",
     )
     parser.add_argument(
@@ -145,8 +146,8 @@ def main():
         "-o",
         "--out",
         type=Path,
-        default=Path("spike_trains.txt"),
-        help="Output manifest filename (default: spike_trains.txt)",
+        default=Path("./data/spike_trains/rps-test-set/deterministic_even/spike_trains.txt"),
+        help="Output manifest filename",
     )
     parser.add_argument(
         "--relative-to",
