@@ -2,6 +2,14 @@
 
 This repository contains a Zynq camera display and an FPGA spiking neural network for rock, paper, and scissors recognition. The recognition path branches off the captured RGB565 pixels and shows predictions on the live video.
 
+[Link to Project Video]()
+
+**Title**: Gesture Recognizing SNN on FPGA
+
+**Group Members**: William Blomerth, Zhongkun Cheng, Paul Adu, Che Yu
+
+**Description**: Our team trained a spiking neural network (SNN) on 3 hand gestures: rock, paper, and scissors. We implemented the SNN onto an FPGA for real time recognition of the hand gestures in our class list, developing the image processing pipeline and the neuromorphic hardware. 
+
 ## How to use
 
 ### See the result
